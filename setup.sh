@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "==> Creating Spot (com.spot.player) Android GeckoView project structure..."
+echo "==> Creating VYRE (com.spot.player) Android GeckoView project structure..."
 
 mkdir -p \
   gradle/wrapper \
@@ -35,7 +35,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Spot"
+rootProject.name = "VYRE"
 include(":app")
 EOF
 
@@ -83,8 +83,8 @@ android {
         applicationId "com.spot.player"
         minSdk 26
         targetSdk 34
-        versionCode 1
-        versionName "1.0.0"
+        versionCode 3
+        versionName "2.0.1"
 
         ndk {
             abiFilters "arm64-v8a"
@@ -154,7 +154,7 @@ cat <<'EOF' > app/src/main/AndroidManifest.xml
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Spot"
+        android:theme="@style/Theme.Vyre"
         android:usesCleartextTraffic="false">
 
         <activity
@@ -162,6 +162,7 @@ cat <<'EOF' > app/src/main/AndroidManifest.xml
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode"
             android:exported="true"
             android:launchMode="singleTask"
+            android:theme="@style/Theme.Vyre"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -191,62 +192,101 @@ cat <<'EOF' > app/src/main/AndroidManifest.xml
 EOF
 
 # ------------------------------------------------------------------------------
-# 4. Resources (Layouts, Values, Vector Drawables, Adaptive Icon)
+# 4. VYRE Brand Resources (Colors, styles.xml, Strings, Vector Icons)
 # ------------------------------------------------------------------------------
 cat <<'EOF' > app/src/main/res/values/strings.xml
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Spot</string>
-    <string name="notification_channel_name">Media Playback</string>
-    <string name="notification_channel_desc">Persistent playback controls for Spot</string>
+    <string name="app_name">VYRE</string>
+    <string name="app_tagline">Music without the noise.</string>
+    <string name="notification_channel_name">VYRE Playback</string>
+    <string name="notification_channel_desc">Persistent media playback controls for VYRE</string>
     <string name="action_previous">Previous</string>
     <string name="action_play">Play</string>
     <string name="action_pause">Pause</string>
     <string name="action_next">Next</string>
+    <string name="tab_home">Home</string>
+    <string name="tab_search">Search</string>
+    <string name="tab_library">Library</string>
+    <string name="tab_profile">Shlok</string>
 </resources>
 EOF
 
 cat <<'EOF' > app/src/main/res/values/colors.xml
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="spot_background">#121212</color>
-    <color name="spot_surface">#181818</color>
-    <color name="spot_accent">#1DB954</color>
-    <color name="spot_on_background">#FFFFFF</color>
+    <color name="vyre_obsidian">#09090B</color>
+    <color name="vyre_charcoal">#141417</color>
+    <color name="vyre_charcoal_elevated">#1C1C21</color>
+    <color name="vyre_border">#242429</color>
+    <color name="vyre_copper">#C88D6B</color>
+    <color name="vyre_copper_dim">#40C88D6B</color>
+    <color name="vyre_alabaster">#E8E3DD</color>
+    <color name="vyre_muted">#8E8A85</color>
 </resources>
 EOF
 
-cat <<'EOF' > app/src/main/res/values/themes.xml
+# Remove legacy themes.xml if re-running setup.sh on an existing workspace
+rm -f app/src/main/res/values/themes.xml
+
+cat <<'EOF' > app/src/main/res/values/styles.xml
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Spot" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/spot_accent</item>
-        <item name="colorPrimaryVariant">@color/spot_background</item>
-        <item name="colorOnPrimary">@color/spot_on_background</item>
-        <item name="android:windowBackground">@color/spot_background</item>
-        <item name="android:statusBarColor">@color/spot_background</item>
-        <item name="android:navigationBarColor">@color/spot_background</item>
+    <style name="Theme.Vyre" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/vyre_copper</item>
+        <item name="colorPrimaryVariant">@color/vyre_obsidian</item>
+        <item name="colorOnPrimary">@color/vyre_obsidian</item>
+        <item name="colorSecondary">@color/vyre_copper</item>
+        <item name="android:windowBackground">#09090B</item>
+        <item name="android:colorBackground">#09090B</item>
+        <item name="android:statusBarColor">#09090B</item>
+        <item name="android:navigationBarColor">#09090B</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowDisablePreview">false</item>
     </style>
 </resources>
 EOF
 
-cat <<'EOF' > app/src/main/res/layout/activity_main.xml
+cat <<'EOF' > app/src/main/res/drawable/bg_mini_player.xml
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/root_container"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@color/spot_background"
-    android:fitsSystemWindows="true">
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/vyre_charcoal" />
+    <corners android:radius="14dp" />
+    <stroke
+        android:width="1dp"
+        android:color="@color/vyre_border" />
+</shape>
+EOF
 
-    <org.mozilla.geckoview.GeckoView
-        android:id="@+id/geckoview"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@color/spot_background" />
+cat <<'EOF' > app/src/main/res/drawable/bg_copper_circle.xml
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="@color/vyre_copper" />
+</shape>
+EOF
 
-</FrameLayout>
+cat <<'EOF' > app/src/main/res/drawable/bg_art_placeholder.xml
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/vyre_charcoal_elevated" />
+    <corners android:radius="8dp" />
+</shape>
+EOF
+
+cat <<'EOF' > app/src/main/res/drawable/bg_aura_glow.xml
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:startColor="#33C88D6B"
+        android:centerColor="#12C88D6B"
+        android:endColor="#0009090B"
+        android:type="linear" />
+</shape>
 EOF
 
 cat <<'EOF' > app/src/main/res/drawable/ic_music_note.xml
@@ -257,7 +297,7 @@ cat <<'EOF' > app/src/main/res/drawable/ic_music_note.xml
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#FFFFFF"
+        android:fillColor="#E8E3DD"
         android:pathData="M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z" />
 </vector>
 EOF
@@ -270,7 +310,7 @@ cat <<'EOF' > app/src/main/res/drawable/ic_play_arrow.xml
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#FFFFFF"
+        android:fillColor="#E8E3DD"
         android:pathData="M8,5v14l11,-7z" />
 </vector>
 EOF
@@ -283,7 +323,7 @@ cat <<'EOF' > app/src/main/res/drawable/ic_pause.xml
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#FFFFFF"
+        android:fillColor="#E8E3DD"
         android:pathData="M6,19h4V5H6v14zM14,5v14h4V5h-4z" />
 </vector>
 EOF
@@ -296,7 +336,7 @@ cat <<'EOF' > app/src/main/res/drawable/ic_skip_next.xml
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#FFFFFF"
+        android:fillColor="#E8E3DD"
         android:pathData="M6,18l8.5,-6L6,6v12zM16,6v12h2V6h-2z" />
 </vector>
 EOF
@@ -309,44 +349,458 @@ cat <<'EOF' > app/src/main/res/drawable/ic_skip_previous.xml
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#FFFFFF"
+        android:fillColor="#E8E3DD"
         android:pathData="M6,6h2v12H6zM9.5,12l8.5,6V6z" />
 </vector>
 EOF
 
+cat <<'EOF' > app/src/main/res/drawable/ic_tab_home.xml
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M12,3.17L4,9.6V20c0,0.55 0.45,1 1,1h5v-6h4v6h5c0.55,0 1,-0.45 1,-1V9.6L12,3.17z" />
+</vector>
+EOF
+
+cat <<'EOF' > app/src/main/res/drawable/ic_tab_search.xml
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M15.5,14h-0.79l-0.28,-0.27A6.471,6.471 0 0,0 16,9.5 6.5,6.5 0 1,0 9.5,16c1.61,0 3.09,-0.59 4.23,-1.57l0.27,0.28v0.79l5,4.99L20.49,19l-4.99,-5zM9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5 14,7.01 14,9.5 11.99,14 9.5,14z" />
+</vector>
+EOF
+
+cat <<'EOF' > app/src/main/res/drawable/ic_tab_library.xml
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M4,6h16v2H4V6zM4,11h16v2H4v-2zM4,16h12v2H4v-2z" />
+</vector>
+EOF
+
+cat <<'EOF' > app/src/main/res/drawable/ic_tab_profile.xml
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M12,12c2.21,0 4,-1.79 4,-4s-1.79,-4 -4,-4 -4,1.79 -4,4 1.79,4 4,4zM12,14c-2.67,0 -8,1.34 -8,4v2h16v-2c0,-2.66 -5.33,-4 -8,-4z" />
+</vector>
+EOF
+
+# Asymmetric Folded V Ribbon Icon (Brushed Champagne Copper left wing, Smoked Dark Grey right wing)
 cat <<'EOF' > app/src/main/res/drawable/ic_launcher_foreground.xml
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- Smoked Dark Grey Right Wing (behind fold) -->
     <path
-        android:fillColor="#1DB954"
-        android:pathData="M54,24A30,30 0 1,0 54,84A30,30 0 1,0 54,24Z" />
+        android:pathData="M50.5,64.5 L68.8,31.2 C70.2,28.7 73.1,27.4 76.2,27.8 L82.6,28.6 L62.0,65.8 C59.8,69.6 55.0,70.2 52.2,67.2 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="79"
+                android:startY="28"
+                android:endX="52"
+                android:endY="69"
+                android:type="linear">
+                <item android:color="#7B7C82" android:offset="0.0" />
+                <item android:color="#3A3B40" android:offset="0.52" />
+                <item android:color="#19191D" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle inner metallic crease shadow -->
     <path
-        android:fillColor="#121212"
-        android:pathData="M41,45c9,-2.7 20.4,-2 28.2,2.4c1.2,0.7 1.6,2.2 0.9,3.4c-0.7,1.2 -2.2,1.6 -3.4,0.9c-6.5,-3.7 -16.4,-4.3 -24.2,-2c-1.3,0.4 -2.7,-0.4 -3.1,-1.7C39,46.7 39.7,45.4 41,45zM43.2,54.3c7.4,-2.2 16.5,-1.6 22.8,2c1,0.6 1.4,1.9 0.8,2.9c-0.6,1 -1.9,1.4 -2.9,0.8c-5.2,-3 -13,-3.5 -19.3,-1.6c-1.1,0.3 -2.3,-0.3 -2.6,-1.4C41.6,55.8 42.1,54.6 43.2,54.3zM45.1,63.2c5.9,-1.7 13.1,-1.2 18.2,1.6c0.9,0.5 1.2,1.6 0.7,2.4c-0.5,0.9 -1.6,1.2 -2.4,0.7c-4.1,-2.3 -10.3,-2.7 -15.3,-1.2c-0.9,0.3 -1.9,-0.2 -2.2,-1.1C43.8,64.5 44.2,63.5 45.1,63.2z" />
+        android:fillColor="#111114"
+        android:pathData="M43.2,40.5 L63.5,40.5 L53.2,59.5 Z" />
+
+    <!-- Brushed Champagne Copper Left Wing (foreground fold) -->
+    <path
+        android:pathData="M25.4,28.6 L33.4,27.8 C36.5,27.5 39.3,29.1 40.7,31.8 L56.8,63.2 C58.9,67.2 61.8,68.8 64.5,69.0 C61.2,76.8 53.5,80.4 47.4,77.6 C44.9,76.4 42.9,74.2 41.5,71.4 L25.4,28.6 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="26"
+                android:startY="28"
+                android:endX="61"
+                android:endY="78"
+                android:type="linear">
+                <item android:color="#E8BFA0" android:offset="0.0" />
+                <item android:color="#C88D6B" android:offset="0.48" />
+                <item android:color="#8C5639" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Crisp champagne edge highlight -->
+    <path
+        android:fillColor="#33FFF3E8"
+        android:pathData="M26.2,29.0 L33.2,28.3 C35.9,28.1 38.4,29.5 39.6,31.9 L51.4,54.8 L49.4,55.8 L37.7,33.0 C36.7,31.0 34.8,30.0 32.6,30.1 L26.2,29.0 Z" />
 </vector>
 EOF
 
 cat <<'EOF' > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
 <?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/spot_background" />
+    <background android:drawable="@color/vyre_obsidian" />
     <foreground android:drawable="@drawable/ic_launcher_foreground" />
 </adaptive-icon>
 EOF
 
 # ------------------------------------------------------------------------------
-# 5. Bundled WebExtension (Ad-Blocker & Mobile Viewport Scaling)
+# 5. Main Layout: GeckoView + 2-Tier VYRE Bottom Stack + Instant #09090B Splash Overlay
+# ------------------------------------------------------------------------------
+cat <<'EOF' > app/src/main/res/layout/activity_main.xml
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root_container"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/vyre_obsidian"
+    android:fitsSystemWindows="true">
+
+    <!-- Primary VYRE Interface -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/vyre_obsidian"
+        android:orientation="vertical">
+
+        <!-- Web Player Viewport with Subtle Top Ambient Glow -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:background="@color/vyre_obsidian">
+
+            <org.mozilla.geckoview.GeckoView
+                android:id="@+id/geckoview"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@color/vyre_obsidian" />
+
+            <View
+                android:id="@+id/ambient_aura_overlay"
+                android:layout_width="match_parent"
+                android:layout_height="96dp"
+                android:layout_gravity="top"
+                android:alpha="0.55"
+                android:background="@drawable/bg_aura_glow"
+                android:clickable="false"
+                android:focusable="false" />
+        </FrameLayout>
+
+        <!-- 2-Tier VYRE Bottom Stack (Floating Mini-Player + 4-Tab Bar) -->
+        <LinearLayout
+            android:id="@+id/vyre_bottom_stack"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/vyre_obsidian"
+            android:orientation="vertical">
+
+            <!-- Tier 1: Floating Mini-Player -->
+            <LinearLayout
+                android:id="@+id/mini_player_card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_marginTop="4dp"
+                android:layout_marginEnd="10dp"
+                android:layout_marginBottom="4dp"
+                android:background="@drawable/bg_mini_player"
+                android:clipToOutline="true"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="60dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp">
+
+                    <ImageView
+                        android:id="@+id/mini_player_art"
+                        android:layout_width="42dp"
+                        android:layout_height="42dp"
+                        android:background="@drawable/bg_art_placeholder"
+                        android:clipToOutline="true"
+                        android:contentDescription="@string/app_name"
+                        android:scaleType="centerCrop"
+                        android:src="@drawable/ic_music_note" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_marginEnd="8dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/mini_player_title"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="@string/app_name"
+                            android:textColor="@color/vyre_alabaster"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/mini_player_artist"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="@string/app_tagline"
+                            android:textColor="@color/vyre_muted"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <ImageButton
+                        android:id="@+id/mini_player_play_pause"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="@drawable/bg_copper_circle"
+                        android:contentDescription="@string/action_play"
+                        android:padding="8dp"
+                        android:scaleType="centerInside"
+                        android:src="@drawable/ic_play_arrow"
+                        android:tint="@color/vyre_obsidian" />
+                </LinearLayout>
+
+                <!-- Thin Champagne Copper Playback Progress Bar -->
+                <ProgressBar
+                    android:id="@+id/mini_player_progress"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="2dp"
+                    android:max="1000"
+                    android:progress="0"
+                    android:progressBackgroundTint="@color/vyre_charcoal_elevated"
+                    android:progressTint="@color/vyre_copper" />
+            </LinearLayout>
+
+            <!-- Hairline Divider -->
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="@color/vyre_border" />
+
+            <!-- Tier 2: 4-Tab Navigation Bar (Home, Search, Library, Shlok) -->
+            <LinearLayout
+                android:id="@+id/vyre_tab_bar"
+                android:layout_width="match_parent"
+                android:layout_height="58dp"
+                android:background="@color/vyre_obsidian"
+                android:baselineAligned="false"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp">
+
+                <LinearLayout
+                    android:id="@+id/tab_home"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:id="@+id/icon_tab_home"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:contentDescription="@string/tab_home"
+                        android:src="@drawable/ic_tab_home"
+                        android:tint="@color/vyre_copper" />
+
+                    <TextView
+                        android:id="@+id/label_tab_home"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/tab_home"
+                        android:textColor="@color/vyre_copper"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/tab_search"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:id="@+id/icon_tab_search"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:contentDescription="@string/tab_search"
+                        android:src="@drawable/ic_tab_search"
+                        android:tint="@color/vyre_muted" />
+
+                    <TextView
+                        android:id="@+id/label_tab_search"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/tab_search"
+                        android:textColor="@color/vyre_muted"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/tab_library"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:id="@+id/icon_tab_library"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:contentDescription="@string/tab_library"
+                        android:src="@drawable/ic_tab_library"
+                        android:tint="@color/vyre_muted" />
+
+                    <TextView
+                        android:id="@+id/label_tab_library"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/tab_library"
+                        android:textColor="@color/vyre_muted"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/tab_profile"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:id="@+id/icon_tab_profile"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:contentDescription="@string/tab_profile"
+                        android:src="@drawable/ic_tab_profile"
+                        android:tint="@color/vyre_muted" />
+
+                    <TextView
+                        android:id="@+id/label_tab_profile"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/tab_profile"
+                        android:textColor="@color/vyre_muted"
+                        android:textSize="11sp" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Instant Matte Obsidian (#09090B) Splash Overlay (Dismissed onFirstContentfulPaint) -->
+    <LinearLayout
+        android:id="@+id/vyre_splash_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/vyre_obsidian"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:orientation="vertical">
+
+        <ImageView
+            android:layout_width="112dp"
+            android:layout_height="112dp"
+            android:contentDescription="@string/app_name"
+            android:src="@drawable/ic_launcher_foreground" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:letterSpacing="0.38"
+            android:text="@string/app_name"
+            android:textColor="@color/vyre_alabaster"
+            android:textSize="26sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:letterSpacing="0.14"
+            android:text="@string/app_tagline"
+            android:textColor="@color/vyre_muted"
+            android:textSize="12sp" />
+
+        <ProgressBar
+            style="?android:attr/progressBarStyleSmall"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginTop="28dp"
+            android:indeterminate="true"
+            android:indeterminateTint="@color/vyre_copper" />
+    </LinearLayout>
+
+</FrameLayout>
+EOF
+
+# ------------------------------------------------------------------------------
+# 6. Bundled WebExtension (Ad-Blocker + VYRE Luxury Mobile Theme & Layout Fix)
 # ------------------------------------------------------------------------------
 cat <<'EOF' > app/src/main/assets/adblock/manifest.json
 {
   "manifest_version": 2,
-  "name": "Spot AdBlock & Mobile UI",
-  "version": "1.0.0",
-  "description": "Blocks Spotify ad endpoints and scales the web player cleanly for mobile portrait screens.",
+  "name": "VYRE AdBlock & Luxury Mobile UI",
+  "version": "2.0.1",
+  "description": "Blocks Spotify ad endpoints and transforms the web player with the VYRE Obsidian & Champagne Copper mobile interface.",
   "browser_specific_settings": {
     "gecko": {
       "id": "adblock@spot.player"
@@ -371,7 +825,7 @@ cat <<'EOF' > app/src/main/assets/adblock/manifest.json
       "js": [
         "mobile_ui.js"
       ],
-      "run_at": "document_idle"
+      "run_at": "document_start"
     }
   ]
 }
@@ -409,104 +863,417 @@ EOF
 cat <<'EOF' > app/src/main/assets/adblock/mobile_ui.js
 "use strict";
 
-(function applyMobileViewportAndStyles() {
-  const STYLE_ID = "spot-mobile-ui-style";
+(function initVyreMobileExperience() {
+  const STYLE_ID = "vyre-luxury-mobile-style";
+  const AURA_ID = "vyre-ambient-top-aura";
 
   function ensureViewportMeta() {
+    const parent = document.head || document.documentElement;
+    if (!parent) return;
     let viewport = document.querySelector('meta[name="viewport"]');
     if (!viewport) {
       viewport = document.createElement("meta");
       viewport.name = "viewport";
-      document.head.appendChild(viewport);
+      parent.appendChild(viewport);
     }
-    viewport.content = "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover";
+    viewport.content =
+      "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover";
   }
 
-  function injectCss() {
+  function injectVyreStyles() {
     if (document.getElementById(STYLE_ID)) {
+      return;
+    }
+    const target = document.head || document.documentElement;
+    if (!target) {
       return;
     }
 
     const style = document.createElement("style");
     style.id = STYLE_ID;
     style.textContent = `
-      html, body, #main {
-        max-width: 100vw !important;
-        overflow-x: hidden !important;
-        background-color: #121212 !important;
-        -webkit-text-size-adjust: 100% !important;
+      :root,
+      .encore-dark-theme,
+      .encore-dark-theme .encore-base-set,
+      .encore-dark-theme .encore-bright-accent-set {
+        --background-base: #09090B !important;
+        --background-highlight: #141417 !important;
+        --background-press: #1C1C21 !important;
+        --background-elevated-base: #141417 !important;
+        --background-elevated-highlight: #1C1C21 !important;
+        --background-elevated-press: #242429 !important;
+        --background-tinted-base: rgba(200, 141, 107, 0.08) !important;
+        --background-tinted-highlight: rgba(200, 141, 107, 0.14) !important;
+        --background-tinted-press: rgba(200, 141, 107, 0.22) !important;
+        --text-base: #E8E3DD !important;
+        --text-subdued: #9E9993 !important;
+        --text-bright-accent: #C88D6B !important;
+        --essential-base: #E8E3DD !important;
+        --essential-subdued: #6E6A65 !important;
+        --essential-bright-accent: #C88D6B !important;
+        --decorative-base: #E8E3DD !important;
+        --decorative-subdued: #242429 !important;
+        --vyre-aura-color: rgba(200, 141, 107, 0.22);
       }
 
-      /* Prevent horizontal overflow from desktop minimum widths */
+      html, body, #main {
+        width: 100vw !important;
+        max-width: 100vw !important;
+        min-width: 0 !important;
+        overflow-x: hidden !important;
+        background-color: #09090B !important;
+        color: #E8E3DD !important;
+        -webkit-text-size-adjust: 100% !important;
+        -webkit-tap-highlight-color: rgba(200, 141, 107, 0.18) !important;
+      }
+
+      /* --------------------------------------------------------------------
+         1. TRUE SINGLE-COLUMN LAYOUT (Eliminate dead right-hand black column)
+         -------------------------------------------------------------------- */
       .Root__top-container,
+      [data-testid="root"] {
+        display: grid !important;
+        grid-template-areas:
+          "global-nav"
+          "main-view" !important;
+        grid-template-columns: minmax(0, 1fr) !important;
+        grid-template-rows: auto minmax(0, 1fr) !important;
+        width: 100vw !important;
+        max-width: 100vw !important;
+        min-width: 0 !important;
+        padding: 0 !important;
+        gap: 0 !important;
+        background-color: #09090B !important;
+      }
+
       .Root__main-view,
-      .Root__now-playing-bar,
       .main-view-container,
       .main-view-container__scroll-node,
-      [data-testid="root"] {
-        min-width: 0 !important;
+      .main-view-container__scroll-node-child,
+      .os-viewport,
+      .os-content,
+      main,
+      section {
+        width: 100% !important;
         max-width: 100vw !important;
+        min-width: 0 !important;
         box-sizing: border-box !important;
+        border-radius: 0 !important;
       }
 
-      /* Compact portrait layout adjustments */
-      @media (max-width: 768px) {
-        .Root__top-container {
-          grid-template-areas:
-            "global-nav"
-            "main-view"
-            "now-playing-bar" !important;
-          grid-template-columns: 1fr !important;
-          padding: 0 !important;
-          gap: 0 !important;
-        }
+      .Root__main-view {
+        background-color: #09090B !important;
+        margin: 0 !important;
+      }
 
-        .Root__nav-bar,
-        .Root__right-sidebar,
-        aside[aria-label="Now playing view"],
-        [data-testid="right-sidebar"] {
-          display: none !important;
-        }
+      /* Remove desktop sidebars, right rail, and redundant bottom bar (native VYRE 2-tier stack replaces it) */
+      .Root__nav-bar,
+      .Root__right-sidebar,
+      #Desktop_LeftSidebar_Id,
+      [data-testid="left-sidebar"],
+      [data-testid="right-sidebar"],
+      aside[aria-label="Now playing view"],
+      aside[aria-label="Friend Activity"],
+      .LayoutResizer__resize-bar,
+      [data-testid="upgrade-button"],
+      [data-testid="install-app-banner"],
+      [data-testid="billboard-ad"],
+      [data-testid="ad-slot-container"],
+      a[href*="/download"] {
+        display: none !important;
+        width: 0 !important;
+        min-width: 0 !important;
+      }
 
-        .Root__now-playing-bar {
-          width: 100vw !important;
-          padding: 4px 8px !important;
-        }
+      /* Keep Spotify's audio/now-playing DOM mounted invisibly so playback engine stays 100% intact */
+      .Root__now-playing-bar {
+        position: fixed !important;
+        bottom: -9999px !important;
+        left: 0 !important;
+        height: 1px !important;
+        width: 1px !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+        overflow: hidden !important;
+      }
 
-        [data-testid="now-playing-bar"] {
-          min-width: 0 !important;
-          width: 100% !important;
-          gap: 4px !important;
-        }
+      /* Compact top bar so Search input works cleanly without desktop clutter */
+      #global-nav-bar,
+      [data-testid="global-nav-bar"] {
+        background-color: rgba(9, 9, 11, 0.92) !important;
+        backdrop-filter: blur(16px) !important;
+        padding: 8px 12px !important;
+        min-height: 48px !important;
+        height: auto !important;
+      }
 
-        [data-testid="volume-bar"],
-        [data-testid="fullscreen-mode-button"],
-        [data-testid="pip-toggle-button"],
-        [data-testid="lyrics-button"],
-        [data-testid="control-button-connect-device"] {
-          display: none !important;
-        }
+      [data-testid="home-button"],
+      [data-testid="browse-button"],
+      [data-testid="whats-new-feed-button"] {
+        display: none !important;
+      }
 
-        /* Hide upgrade / install-app banners */
-        a[href*="/download"],
-        button[data-testid="upgrade-button"],
-        [data-testid="install-app-banner"],
-        [data-testid="billboard-ad"],
-        [data-testid="ad-slot-container"] {
-          display: none !important;
-        }
+      /* --------------------------------------------------------------------
+         2. VYRE COLOR SYSTEM (Obsidian, Charcoal Cards, Champagne Copper)
+         -------------------------------------------------------------------- */
+      h1, h2, h3, h4,
+      [data-testid="entityTitle"] h1,
+      [data-testid="tracklist-row"] a,
+      [data-testid="internal-track-link"] div {
+        color: #E8E3DD !important;
+      }
+
+      /* Deep Charcoal cards */
+      [data-testid="grid-container"] > div,
+      [data-testid="herocard-click-handler"],
+      .Card,
+      [data-testid="shortcuts-section"] > div > div {
+        background-color: #141417 !important;
+        border: 1px solid #1E1E23 !important;
+        border-radius: 12px !important;
+      }
+
+      /* Champagne Copper Play buttons, active filter pills, and accents */
+      [data-testid="play-button"] span,
+      [data-testid="play-button"] > span > span,
+      button[data-testid="play-button"] {
+        background-color: #C88D6B !important;
+        color: #09090B !important;
+      }
+
+      [data-testid="play-button"] svg {
+        fill: #09090B !important;
+        color: #09090B !important;
+      }
+
+      button[role="checkbox"][aria-checked="true"] span,
+      button[aria-pressed="true"] span,
+      [data-testid="chip"][aria-checked="true"] {
+        background-color: #C88D6B !important;
+        color: #09090B !important;
+      }
+
+      /* Active track & heart highlights in Champagne Copper */
+      [data-testid="add-button"][aria-checked="true"] svg,
+      button[aria-label*="Remove from Your Library"] svg,
+      [data-testid="tracklist-row"] [aria-current="true"],
+      .encore-text-body-medium-bold[style*="1ed760"],
+      .encore-text-body-medium-bold[style*="1db954"] {
+        color: #C88D6B !important;
+        fill: #C88D6B !important;
+      }
+
+      /* --------------------------------------------------------------------
+         3. HERO GRADIENT FADE & ALWAYS-VISIBLE TRACK ACTIONS
+         -------------------------------------------------------------------- */
+      [data-testid="artist-page"] > section > div:first-child,
+      [data-testid="playlist-page"] > section > div:first-child,
+      [data-testid="album-page"] > section > div:first-child {
+        position: relative !important;
+        overflow: hidden !important;
+      }
+
+      [data-testid="artist-page"] > section > div:first-child::after,
+      [data-testid="playlist-page"] > section > div:first-child::after,
+      [data-testid="album-page"] > section > div:first-child::after {
+        content: "" !important;
+        position: absolute !important;
+        inset: 0 !important;
+        background: linear-gradient(
+          180deg,
+          rgba(9, 9, 11, 0.14) 0%,
+          rgba(9, 9, 11, 0.58) 55%,
+          #09090B 100%
+        ) !important;
+        pointer-events: none !important;
+        z-index: 0 !important;
+      }
+
+      [data-testid="entityTitle"],
+      [data-testid="artist-page"] h1,
+      [data-testid="playlist-page"] h1,
+      [data-testid="album-page"] h1 {
+        position: relative !important;
+        z-index: 2 !important;
+        text-shadow: 0 2px 14px rgba(0, 0, 0, 0.72) !important;
+        font-size: clamp(1.75rem, 8vw, 2.75rem) !important;
+        line-height: 1.12 !important;
+      }
+
+      /* Optimize tracklist rows for fast mobile scrolling & thumb taps */
+      [data-testid="tracklist-row"] {
+        content-visibility: auto !important;
+        contain-intrinsic-size: 64px !important;
+        padding-left: 10px !important;
+        padding-right: 8px !important;
+        gap: 8px !important;
+      }
+
+      /* Always show Like (Heart) and Options (•••) buttons without hover */
+      [data-testid="tracklist-row"] [data-testid="add-button"],
+      [data-testid="tracklist-row"] [data-testid="more-button"],
+      [data-testid="tracklist-row"] button[aria-label*="More options"],
+      [data-testid="tracklist-row"] button[aria-label*="Save to Your Library"],
+      [data-testid="tracklist-row"] button[aria-label*="Add to Liked"] {
+        opacity: 1 !important;
+        visibility: visible !important;
+        pointer-events: auto !important;
+        min-width: 36px !important;
+        min-height: 36px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+      }
+
+      /* --------------------------------------------------------------------
+         4. DARK FROSTED-GLASS TOASTS & CONTEXT MENUS (No bright white popups)
+         -------------------------------------------------------------------- */
+      [role="status"],
+      [role="alert"],
+      [data-testid="snackbar"],
+      #context-menu,
+      [data-testid="context-menu"],
+      [role="menu"],
+      [role="dialog"] {
+        background: rgba(20, 20, 23, 0.90) !important;
+        backdrop-filter: blur(18px) !important;
+        -webkit-backdrop-filter: blur(18px) !important;
+        color: #E8E3DD !important;
+        border: 1px solid rgba(200, 141, 107, 0.25) !important;
+        border-radius: 14px !important;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65) !important;
+      }
+
+      [role="status"] *,
+      [role="alert"] *,
+      [data-testid="snackbar"] *,
+      #context-menu *,
+      [role="menu"] * {
+        color: #E8E3DD !important;
+      }
+
+      /* --------------------------------------------------------------------
+         5. SUBTLE TOP AMBIENT AURA
+         -------------------------------------------------------------------- */
+      #${AURA_ID} {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        height: 220px !important;
+        background: radial-gradient(
+          ellipse at 50% -20%,
+          var(--vyre-aura-color, rgba(200, 141, 107, 0.22)) 0%,
+          rgba(9, 9, 11, 0) 72%
+        ) !important;
+        pointer-events: none !important;
+        z-index: 1 !important;
+        transition: background 0.9s ease !important;
       }
     `;
 
-    (document.head || document.documentElement).appendChild(style);
+    target.appendChild(style);
   }
 
-  ensureViewportMeta();
-  injectCss();
+  function ensureAmbientAura() {
+    if (!document.body || document.getElementById(AURA_ID)) {
+      return;
+    }
+    const aura = document.createElement("div");
+    aura.id = AURA_ID;
+    document.body.appendChild(aura);
+  }
 
+  function optimizeImagesForSpeed() {
+    const images = document.querySelectorAll("img:not([data-vyre-opt])");
+    for (let i = 0; i < images.length; i++) {
+      const img = images[i];
+      img.setAttribute("data-vyre-opt", "1");
+      if (!img.loading) {
+        img.loading = "lazy";
+      }
+      img.decoding = "async";
+    }
+  }
+
+  let lastAuraSrc = "";
+  function updateAmbientAuraFromCoverArt() {
+    const cover =
+      document.querySelector('[data-testid="cover-art-image"]') ||
+      document.querySelector('[data-testid="now-playing-widget"] img');
+    if (!cover || !cover.src || cover.src === lastAuraSrc) {
+      return;
+    }
+    lastAuraSrc = cover.src;
+    try {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = function () {
+        try {
+          const canvas = document.createElement("canvas");
+          canvas.width = 8;
+          canvas.height = 8;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return;
+          ctx.drawImage(img, 0, 0, 8, 8);
+          const data = ctx.getImageData(0, 0, 8, 8).data;
+          let r = 0, g = 0, b = 0, count = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            r += data[i];
+            g += data[i + 1];
+            b += data[i + 2];
+            count++;
+          }
+          if (count > 0) {
+            const br = Math.round((r / count) * 0.65 + 200 * 0.35);
+            const bg = Math.round((g / count) * 0.65 + 141 * 0.35);
+            const bb = Math.round((b / count) * 0.65 + 107 * 0.35);
+            document.documentElement.style.setProperty(
+              "--vyre-aura-color",
+              `rgba(${br}, ${bg}, ${bb}, 0.24)`
+            );
+          }
+        } catch (_) {
+          // Cross-origin fallback retains subtle champagne copper aura
+        }
+      };
+      img.src = cover.src;
+    } catch (_) {
+      // Keep default champagne copper aura
+    }
+  }
+
+  injectVyreStyles();
+  ensureViewportMeta();
+
+  function onDomReady() {
+    injectVyreStyles();
+    ensureViewportMeta();
+    ensureAmbientAura();
+    optimizeImagesForSpeed();
+    updateAmbientAuraFromCoverArt();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", onDomReady, { once: true });
+  } else {
+    onDomReady();
+  }
+
+  let mutationTimer = null;
   const observer = new MutationObserver(function () {
     if (!document.getElementById(STYLE_ID)) {
-      injectCss();
+      injectVyreStyles();
+    }
+    if (!document.getElementById(AURA_ID) && document.body) {
+      ensureAmbientAura();
+    }
+    if (mutationTimer === null) {
+      mutationTimer = setTimeout(function () {
+        mutationTimer = null;
+        optimizeImagesForSpeed();
+        updateAmbientAuraFromCoverArt();
+      }, 400);
     }
   });
 
@@ -517,19 +1284,34 @@ cat <<'EOF' > app/src/main/assets/adblock/mobile_ui.js
 EOF
 
 # ------------------------------------------------------------------------------
-# 6. Kotlin Source Files
+# 7. Kotlin Source Files (Early GeckoRuntime Warmup + Instant Splash Dismissal)
 # ------------------------------------------------------------------------------
 cat <<'EOF' > app/src/main/java/com/spot/player/SpotApplication.kt
 package com.spot.player
 
 import android.app.Application
+import android.util.Log
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoRuntimeSettings
 
 class SpotApplication : Application() {
 
+    companion object {
+        private const val TAG = "VyreApplication"
+        private const val ADBLOCK_EXTENSION_URI = "resource://android/assets/adblock/"
+    }
+
     @Volatile
     private var runtime: GeckoRuntime? = null
+
+    @Volatile
+    private var adBlockInstalled: Boolean = false
+
+    override fun onCreate() {
+        super.onCreate()
+        // Initialize GeckoRuntime early at process startup to minimize cold-start latency
+        getGeckoRuntime()
+    }
 
     fun getGeckoRuntime(): GeckoRuntime {
         return runtime ?: synchronized(this) {
@@ -542,9 +1324,24 @@ class SpotApplication : Application() {
                     .build()
                 GeckoRuntime.create(this, settings).also { created ->
                     runtime = created
+                    ensureBuiltInAdBlockerInstalled(created)
                 }
             }
         }
+    }
+
+    fun ensureBuiltInAdBlockerInstalled(geckoRuntime: GeckoRuntime = getGeckoRuntime()) {
+        if (adBlockInstalled) return
+        adBlockInstalled = true
+        geckoRuntime.webExtensionController
+            .installBuiltIn(ADBLOCK_EXTENSION_URI)
+            .accept(
+                { ext -> Log.i(TAG, "Built-in WebExtension installed: ${ext?.id}") },
+                { err ->
+                    adBlockInstalled = false
+                    Log.e(TAG, "Failed to install built-in WebExtension", err)
+                }
+            )
     }
 }
 EOF
@@ -578,7 +1375,7 @@ import org.mozilla.geckoview.MediaSession
 class MediaPlaybackService : Service() {
 
     companion object {
-        const val CHANNEL_ID = "spot_media_playback"
+        const val CHANNEL_ID = "vyre_media_playback"
         const val NOTIFICATION_ID = 1001
 
         const val ACTION_START = "com.spot.player.action.START"
@@ -661,8 +1458,8 @@ class MediaPlaybackService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
 
     private var isPlaying: Boolean = false
-    private var currentTitle: String = "Spot"
-    private var currentArtist: String = "Spotify Web Player"
+    private var currentTitle: String = "VYRE"
+    private var currentArtist: String = "Music without the noise."
     private var currentAlbum: String = ""
     private var currentDurationMs: Long = -1L
     private var currentPositionMs: Long = PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN
@@ -676,12 +1473,12 @@ class MediaPlaybackService : Service() {
         val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = powerManager.newWakeLock(
             PowerManager.PARTIAL_WAKE_LOCK,
-            "Spot::MediaPlaybackWakeLock"
+            "VYRE::MediaPlaybackWakeLock"
         ).apply {
             setReferenceCounted(false)
         }
 
-        mediaSession = MediaSessionCompat(this, "SpotMediaSession").apply {
+        mediaSession = MediaSessionCompat(this, "VyreMediaSession").apply {
             setCallback(object : MediaSessionCompat.Callback() {
                 override fun onPlay() {
                     dispatchToGecko { it.play() }
@@ -915,6 +1712,7 @@ class MediaPlaybackService : Service() {
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_music_note)
+            .setColor(ContextCompat.getColor(this, R.color.vyre_copper))
             .setContentTitle(currentTitle)
             .setContentText(currentArtist)
             .setSubText(currentAlbum.ifBlank { null })
@@ -968,10 +1766,22 @@ package com.spot.player
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
+import android.view.View
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -988,19 +1798,50 @@ import org.mozilla.geckoview.MediaSession
 class MainActivity : AppCompatActivity() {
 
     companion object {
-        private const val TAG = "SpotMainActivity"
-        private const val SPOTIFY_WEB_PLAYER_URL = "https://open.spotify.com"
+        private const val TAG = "VyreMainActivity"
+        private const val URL_HOME = "https://open.spotify.com/"
+        private const val URL_SEARCH = "https://open.spotify.com/search"
+        private const val URL_LIBRARY = "https://open.spotify.com/collection/tracks"
+        private const val URL_PROFILE = "https://open.spotify.com/preferences"
         private const val DESKTOP_FIREFOX_UA =
             "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0"
-        private const val ADBLOCK_EXTENSION_URI = "resource://android/assets/adblock/"
+        private const val SPLASH_FALLBACK_TIMEOUT_MS = 10_000L
     }
+
+    private enum class VyreTab { HOME, SEARCH, LIBRARY, PROFILE }
 
     private lateinit var geckoView: GeckoView
     private lateinit var geckoRuntime: GeckoRuntime
     private lateinit var geckoSession: GeckoSession
 
+    private lateinit var splashOverlay: View
+    private lateinit var ambientAuraOverlay: View
+    private lateinit var bottomStack: LinearLayout
+    private lateinit var miniPlayerCard: LinearLayout
+    private lateinit var miniPlayerArt: ImageView
+    private lateinit var miniPlayerTitle: TextView
+    private lateinit var miniPlayerArtist: TextView
+    private lateinit var miniPlayerPlayPause: ImageButton
+    private lateinit var miniPlayerProgress: ProgressBar
+
+    private lateinit var iconHome: ImageView
+    private lateinit var labelHome: TextView
+    private lateinit var iconSearch: ImageView
+    private lateinit var labelSearch: TextView
+    private lateinit var iconLibrary: ImageView
+    private lateinit var labelLibrary: TextView
+    private lateinit var iconProfile: ImageView
+    private lateinit var labelProfile: TextView
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var splashDismissed: Boolean = false
     private var canGoBack: Boolean = false
     private var supportedFeatures: Long = 0L
+    private var isPlayingNow: Boolean = false
+
+    private val splashFallbackRunnable = Runnable {
+        dismissSplashOverlay()
+    }
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -1013,17 +1854,23 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         configureSystemBars()
+        bindVyreViews()
         requestNotificationPermissionIfNeeded()
 
         geckoView = findViewById(R.id.geckoview)
-        geckoRuntime = (application as SpotApplication).getGeckoRuntime()
+        val app = application as SpotApplication
+        geckoRuntime = app.getGeckoRuntime()
+        app.ensureBuiltInAdBlockerInstalled(geckoRuntime)
 
-        installBuiltInAdBlocker()
         initGeckoSession()
         registerBackNavigation()
+
+        // Safety fallback so the splash never blocks if the device launches offline
+        mainHandler.postDelayed(splashFallbackRunnable, SPLASH_FALLBACK_TIMEOUT_MS)
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(splashFallbackRunnable)
         if (isFinishing) {
             MediaPlaybackService.activeGeckoMediaSession = null
             MediaPlaybackService.stopPlaybackService(this)
@@ -1033,12 +1880,132 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun configureSystemBars() {
-        val darkColor = ContextCompat.getColor(this, R.color.spot_background)
-        window.statusBarColor = darkColor
-        window.navigationBarColor = darkColor
+        val obsidian = ContextCompat.getColor(this, R.color.vyre_obsidian)
+        window.statusBarColor = obsidian
+        window.navigationBarColor = obsidian
         val insetsController = WindowInsetsControllerCompat(window, window.decorView)
         insetsController.isAppearanceLightStatusBars = false
         insetsController.isAppearanceLightNavigationBars = false
+    }
+
+    private fun bindVyreViews() {
+        splashOverlay = findViewById(R.id.vyre_splash_overlay)
+        ambientAuraOverlay = findViewById(R.id.ambient_aura_overlay)
+        bottomStack = findViewById(R.id.vyre_bottom_stack)
+        miniPlayerCard = findViewById(R.id.mini_player_card)
+        miniPlayerArt = findViewById(R.id.mini_player_art)
+        miniPlayerTitle = findViewById(R.id.mini_player_title)
+        miniPlayerArtist = findViewById(R.id.mini_player_artist)
+        miniPlayerPlayPause = findViewById(R.id.mini_player_play_pause)
+        miniPlayerProgress = findViewById(R.id.mini_player_progress)
+
+        iconHome = findViewById(R.id.icon_tab_home)
+        labelHome = findViewById(R.id.label_tab_home)
+        iconSearch = findViewById(R.id.icon_tab_search)
+        labelSearch = findViewById(R.id.label_tab_search)
+        iconLibrary = findViewById(R.id.icon_tab_library)
+        labelLibrary = findViewById(R.id.label_tab_library)
+        iconProfile = findViewById(R.id.icon_tab_profile)
+        labelProfile = findViewById(R.id.label_tab_profile)
+
+        findViewById<View>(R.id.tab_home).setOnClickListener {
+            selectTab(VyreTab.HOME)
+            geckoSession.loadUri(URL_HOME)
+        }
+
+        findViewById<View>(R.id.tab_search).setOnClickListener {
+            selectTab(VyreTab.SEARCH)
+            geckoSession.loadUri(URL_SEARCH)
+        }
+
+        findViewById<View>(R.id.tab_library).setOnClickListener {
+            selectTab(VyreTab.LIBRARY)
+            geckoSession.loadUri(URL_LIBRARY)
+        }
+
+        findViewById<View>(R.id.tab_profile).setOnClickListener {
+            selectTab(VyreTab.PROFILE)
+            geckoSession.loadUri(URL_PROFILE)
+        }
+
+        miniPlayerPlayPause.setOnClickListener {
+            val activeSession = MediaPlaybackService.activeGeckoMediaSession ?: return@setOnClickListener
+            if (isPlayingNow) {
+                activeSession.pause()
+            } else {
+                activeSession.play()
+            }
+        }
+    }
+
+    private fun dismissSplashOverlay() {
+        if (splashDismissed) return
+        splashDismissed = true
+        mainHandler.removeCallbacks(splashFallbackRunnable)
+        splashOverlay.animate()
+            .alpha(0f)
+            .setDuration(220L)
+            .withEndAction {
+                splashOverlay.visibility = View.GONE
+            }
+            .start()
+    }
+
+    private fun selectTab(tab: VyreTab) {
+        val activeColor = ContextCompat.getColor(this, R.color.vyre_copper)
+        val inactiveColor = ContextCompat.getColor(this, R.color.vyre_muted)
+
+        val tabs = listOf(
+            Triple(VyreTab.HOME, iconHome, labelHome),
+            Triple(VyreTab.SEARCH, iconSearch, labelSearch),
+            Triple(VyreTab.LIBRARY, iconLibrary, labelLibrary),
+            Triple(VyreTab.PROFILE, iconProfile, labelProfile)
+        )
+
+        for ((itemTab, icon, label) in tabs) {
+            val color = if (itemTab == tab) activeColor else inactiveColor
+            icon.imageTintList = ColorStateList.valueOf(color)
+            label.setTextColor(color)
+        }
+    }
+
+    private fun updateMiniPlayerPlayState(playing: Boolean) {
+        isPlayingNow = playing
+        miniPlayerPlayPause.setImageResource(
+            if (playing) R.drawable.ic_pause else R.drawable.ic_play_arrow
+        )
+        miniPlayerPlayPause.contentDescription = getString(
+            if (playing) R.string.action_pause else R.string.action_play
+        )
+    }
+
+    private fun updateAmbientAuraFromBitmap(bitmap: Bitmap) {
+        val scaled = Bitmap.createScaledBitmap(bitmap, 4, 4, true)
+        var rSum = 0L
+        var gSum = 0L
+        var bSum = 0L
+        val count = 16L
+        for (x in 0 until 4) {
+            for (y in 0 until 4) {
+                val px = scaled.getPixel(x, y)
+                rSum += Color.red(px)
+                gSum += Color.green(px)
+                bSum += Color.blue(px)
+            }
+        }
+        val r = ((rSum / count) * 0.60 + 200 * 0.40).toInt().coerceIn(0, 255)
+        val g = ((gSum / count) * 0.60 + 141 * 0.40).toInt().coerceIn(0, 255)
+        val b = ((bSum / count) * 0.60 + 107 * 0.40).toInt().coerceIn(0, 255)
+
+        val topColor = Color.argb(64, r, g, b)
+        val midColor = Color.argb(20, r, g, b)
+        val transparentObsidian = Color.argb(0, 9, 9, 11)
+
+        val gradient = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(topColor, midColor, transparentObsidian)
+        )
+        ambientAuraOverlay.background = gradient
     }
 
     private fun requestNotificationPermissionIfNeeded() {
@@ -1053,15 +2020,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun installBuiltInAdBlocker() {
-        geckoRuntime.webExtensionController
-            .installBuiltIn(ADBLOCK_EXTENSION_URI)
-            .accept(
-                { ext -> Log.i(TAG, "Built-in WebExtension installed: ${ext?.id}") },
-                { err -> Log.e(TAG, "Failed to install built-in WebExtension", err) }
-            )
-    }
-
     private fun initGeckoSession() {
         val sessionSettings = GeckoSessionSettings.Builder()
             .usePrivateMode(false)
@@ -1071,13 +2029,22 @@ class MainActivity : AppCompatActivity() {
 
         geckoSession = GeckoSession(sessionSettings)
 
+        geckoSession.contentDelegate = createContentDelegate()
         geckoSession.permissionDelegate = createPermissionDelegate()
         geckoSession.navigationDelegate = createNavigationDelegate()
         geckoSession.mediaSessionDelegate = createMediaSessionDelegate()
 
         geckoSession.open(geckoRuntime)
         geckoView.setSession(geckoSession)
-        geckoSession.loadUri(SPOTIFY_WEB_PLAYER_URL)
+        geckoSession.loadUri(URL_HOME)
+    }
+
+    private fun createContentDelegate(): GeckoSession.ContentDelegate {
+        return object : GeckoSession.ContentDelegate {
+            override fun onFirstContentfulPaint(session: GeckoSession) {
+                dismissSplashOverlay()
+            }
+        }
     }
 
     private fun createPermissionDelegate(): GeckoSession.PermissionDelegate {
@@ -1109,6 +2076,35 @@ class MainActivity : AppCompatActivity() {
         return object : GeckoSession.NavigationDelegate {
             override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) {
                 this@MainActivity.canGoBack = canGoBack
+            }
+
+            override fun onLocationChange(
+                session: GeckoSession,
+                url: String?,
+                perms: MutableList<GeckoSession.PermissionDelegate.ContentPermission>,
+                hasUserGesture: Boolean
+            ) {
+                if (url.isNullOrBlank()) return
+                val uri = Uri.parse(url)
+                val host = uri.host?.lowercase().orEmpty()
+                val path = uri.path?.lowercase().orEmpty()
+
+                val isAuthPage = host.contains("accounts.google.com") ||
+                    host.contains("accounts.spotify.com") ||
+                    host.contains("login.spotify.com") ||
+                    host.contains("appleid.apple.com") ||
+                    host.contains("facebook.com")
+
+                bottomStack.visibility = if (isAuthPage) View.GONE else View.VISIBLE
+
+                if (!isAuthPage) {
+                    when {
+                        path.startsWith("/search") -> selectTab(VyreTab.SEARCH)
+                        path.startsWith("/collection") -> selectTab(VyreTab.LIBRARY)
+                        path.startsWith("/preferences") || path.startsWith("/user") -> selectTab(VyreTab.PROFILE)
+                        else -> selectTab(VyreTab.HOME)
+                    }
+                }
             }
 
             override fun onLoadRequest(
@@ -1161,6 +2157,8 @@ class MainActivity : AppCompatActivity() {
             override fun onActivated(session: GeckoSession, mediaSession: MediaSession) {
                 MediaPlaybackService.activeGeckoMediaSession = mediaSession
                 MediaPlaybackService.startForegroundPlayback(this@MainActivity, isPlaying = true)
+                miniPlayerCard.visibility = View.VISIBLE
+                updateMiniPlayerPlayState(true)
             }
 
             override fun onDeactivated(session: GeckoSession, mediaSession: MediaSession) {
@@ -1168,6 +2166,7 @@ class MainActivity : AppCompatActivity() {
                     MediaPlaybackService.activeGeckoMediaSession = null
                 }
                 MediaPlaybackService.updatePlaybackState(this@MainActivity, isPlaying = false)
+                updateMiniPlayerPlayState(false)
             }
 
             override fun onMetadata(
@@ -1176,6 +2175,14 @@ class MainActivity : AppCompatActivity() {
                 meta: MediaSession.Metadata
             ) {
                 MediaPlaybackService.activeGeckoMediaSession = mediaSession
+                miniPlayerCard.visibility = View.VISIBLE
+                if (!meta.title.isNullOrBlank()) {
+                    miniPlayerTitle.text = meta.title
+                }
+                if (!meta.artist.isNullOrBlank()) {
+                    miniPlayerArtist.text = meta.artist
+                }
+
                 MediaPlaybackService.updateMetadata(
                     context = this@MainActivity,
                     title = meta.title,
@@ -1186,6 +2193,8 @@ class MainActivity : AppCompatActivity() {
                 meta.artwork?.getBitmap(512)?.accept(
                     { bitmap ->
                         if (bitmap != null) {
+                            miniPlayerArt.setImageBitmap(bitmap)
+                            updateAmbientAuraFromBitmap(bitmap)
                             MediaPlaybackService.updateMetadata(
                                 context = this@MainActivity,
                                 title = meta.title,
@@ -1217,6 +2226,8 @@ class MainActivity : AppCompatActivity() {
                     isPlaying = true,
                     features = supportedFeatures
                 )
+                miniPlayerCard.visibility = View.VISIBLE
+                updateMiniPlayerPlayState(true)
             }
 
             override fun onPause(session: GeckoSession, mediaSession: MediaSession) {
@@ -1226,6 +2237,7 @@ class MainActivity : AppCompatActivity() {
                     isPlaying = false,
                     features = supportedFeatures
                 )
+                updateMiniPlayerPlayState(false)
             }
 
             override fun onStop(session: GeckoSession, mediaSession: MediaSession) {
@@ -1234,6 +2246,7 @@ class MainActivity : AppCompatActivity() {
                     isPlaying = false,
                     features = supportedFeatures
                 )
+                updateMiniPlayerPlayState(false)
             }
 
             override fun onPositionState(
@@ -1251,9 +2264,15 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     -1L
                 }
+
+                if (durationMs > 0L && positionMs >= 0L) {
+                    val progress = ((positionMs * 1000L) / durationMs).toInt().coerceIn(0, 1000)
+                    miniPlayerProgress.progress = progress
+                }
+
                 MediaPlaybackService.updatePlaybackState(
                     context = this@MainActivity,
-                    isPlaying = mediaSession.isActive,
+                    isPlaying = isPlayingNow,
                     features = supportedFeatures,
                     positionMs = positionMs,
                     durationMs = durationMs
@@ -1277,7 +2296,7 @@ class MainActivity : AppCompatActivity() {
 EOF
 
 # ------------------------------------------------------------------------------
-# 7. Bootstrap Gradle Wrapper (if gradle is installed on PATH)
+# 8. Bootstrap Gradle Wrapper (if gradle is installed on PATH)
 # ------------------------------------------------------------------------------
 if command -v gradle >/dev/null 2>&1; then
     echo "==> Generating Gradle Wrapper (8.7)..."
@@ -1287,4 +2306,4 @@ else
     echo "==> Note: 'gradle' not found on PATH; wrapper will be generated when Gradle 8.7 is available."
 fi
 
-echo "==> Spot project setup complete."
+echo "==> VYRE project setup complete."
