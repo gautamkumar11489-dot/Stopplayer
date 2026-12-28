@@ -83,8 +83,8 @@ android {
         applicationId "com.spot.player"
         minSdk 26
         targetSdk 34
-        versionCode 7
-        versionName "2.0.5"
+        versionCode 8
+        versionName "2.0.6"
 
         ndk {
             abiFilters "arm64-v8a"
@@ -833,7 +833,7 @@ cat <<'EOF' > app/src/main/assets/adblock/manifest.json
 {
   "manifest_version": 2,
   "name": "VYRE AdBlock & Luxury Mobile UI",
-  "version": "2.0.5",
+  "version": "2.0.6",
   "description": "Blocks Spotify ad endpoints and transforms the web player with the VYRE Obsidian & Champagne Copper mobile interface.",
   "browser_specific_settings": {
     "gecko": {
@@ -957,13 +957,35 @@ cat <<'EOF' > app/src/main/assets/adblock/mobile_ui.js
         -webkit-tap-highlight-color: rgba(200, 141, 107, 0.18) !important;
       }
 
+      /* Hide thick desktop OverlayScrollbars & native scrollbars */
+      .os-scrollbar,
+      .os-scrollbar-track,
+      .os-scrollbar-handle {
+        display: none !important;
+        width: 0 !important;
+        opacity: 0 !important;
+      }
+
+      * {
+        scrollbar-width: none !important;
+      }
+
+      *::-webkit-scrollbar {
+        display: none !important;
+        width: 0 !important;
+        height: 0 !important;
+      }
+
       /* --------------------------------------------------------------------
-         1. LOCKED 3-ROW SINGLE-COLUMN CSS GRID (Zero collapse, zero clipping)
+         1. EDGE-TO-EDGE SINGLE-COLUMN CSS GRID (100vw, zero right column)
          -------------------------------------------------------------------- */
       .Root__top-container {
         display: grid !important;
-        grid-template-columns: minmax(0, 1fr) !important;
-        grid-template-rows: auto minmax(0, 1fr) auto !important;
+        grid-template-areas:
+          "global-nav"
+          "main-view" !important;
+        grid-template-columns: 100vw !important;
+        grid-template-rows: auto minmax(0, 1fr) !important;
         width: 100vw !important;
         max-width: 100vw !important;
         min-width: 0 !important;
@@ -977,8 +999,8 @@ cat <<'EOF' > app/src/main/assets/adblock/mobile_ui.js
       }
 
       .Root__main-view {
+        grid-area: main-view !important;
         grid-column: 1 / -1 !important;
-        grid-row: 2 !important;
         width: 100vw !important;
         max-width: 100vw !important;
         min-width: 0 !important;
@@ -1011,15 +1033,21 @@ cat <<'EOF' > app/src/main/assets/adblock/mobile_ui.js
         will-change: scroll-position !important;
       }
 
-      /* Hide desktop left/right sidebars, resizers, and promo banners */
-      .Root__nav-bar,
+      /* Kill Spotify's right panel container (#Desktop_PanelContainer_Id), sidebars, and desktop clutter */
+      #Desktop_PanelContainer_Id,
+      [data-testid="Desktop_PanelContainer_Id"],
+      [id*="PanelContainer"],
       .Root__right-sidebar,
-      #Desktop_LeftSidebar_Id,
-      [data-testid="left-sidebar"],
       [data-testid="right-sidebar"],
+      [class*="right-sidebar"],
+      .Root__top-container > aside,
       aside[aria-label="Now playing view"],
       aside[aria-label="Friend Activity"],
+      #Desktop_LeftSidebar_Id,
+      .Root__nav-bar,
+      [data-testid="left-sidebar"],
       .LayoutResizer__resize-bar,
+      [data-testid="friend-activity-button"],
       [data-testid="upgrade-button"],
       [data-testid="install-app-banner"],
       [data-testid="billboard-ad"],
@@ -1027,18 +1055,56 @@ cat <<'EOF' > app/src/main/assets/adblock/mobile_ui.js
       a[href*="/download"] {
         display: none !important;
         width: 0 !important;
+        max-width: 0 !important;
         min-width: 0 !important;
+        flex: 0 0 0px !important;
       }
 
-      /* Keep global nav crisp with solid Obsidian (no expensive GPU blur) */
+      /* Keep global nav crisp with solid Obsidian & hide Spotify logo */
       #global-nav-bar,
       [data-testid="global-nav-bar"] {
+        grid-area: global-nav !important;
         grid-column: 1 / -1 !important;
-        grid-row: 1 !important;
+        width: 100vw !important;
+        max-width: 100vw !important;
         background-color: rgba(9, 9, 11, 0.96) !important;
         padding: 6px 12px !important;
         min-height: 48px !important;
         height: auto !important;
+        display: flex !important;
+        align-items: center !important;
+        gap: 8px !important;
+        box-sizing: border-box !important;
+      }
+
+      #global-nav-bar a[href="/"] svg {
+        display: none !important;
+      }
+
+      [data-testid="global-nav-bar"] > div:first-child a {
+        opacity: 0 !important;
+        position: fixed !important;
+        pointer-events: none !important;
+        width: 1px !important;
+        height: 1px !important;
+        overflow: hidden !important;
+      }
+
+      #vyre-brand-pill {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 5px 12px !important;
+        border-radius: 999px !important;
+        background-color: #141417 !important;
+        border: 1px solid rgba(200, 141, 107, 0.48) !important;
+        color: #C88D6B !important;
+        font-size: 12px !important;
+        font-weight: 700 !important;
+        letter-spacing: 0.24em !important;
+        text-indent: 0.24em !important;
+        flex-shrink: 0 !important;
+        user-select: none !important;
       }
 
       /* Keep Home button mounted invisibly so SPA .click() routing works with zero reloads */
@@ -1054,39 +1120,19 @@ cat <<'EOF' > app/src/main/assets/adblock/mobile_ui.js
       }
 
       /* --------------------------------------------------------------------
-         2. VYRE STYLED NOW-PLAYING BAR (Docked cleanly above 4-tab bar)
+         2. HIDE DESKTOP PLAYER BAR OFF-SCREEN (Native VYRE Mini-Player is active)
          -------------------------------------------------------------------- */
+      #main .Root__now-playing-bar,
       .Root__now-playing-bar,
       [data-testid="now-playing-bar"] {
-        grid-column: 1 / -1 !important;
-        grid-row: 3 !important;
-        width: 100vw !important;
-        max-width: 100vw !important;
-        min-width: 0 !important;
-        height: 64px !important;
-        min-height: 64px !important;
-        max-height: 64px !important;
-        padding: 0 8px !important;
-        background-color: #141417 !important;
-        border-top: 1px solid #242429 !important;
-        box-sizing: border-box !important;
-      }
-
-      .Root__now-playing-bar footer {
-        height: 64px !important;
-        min-height: 64px !important;
-        padding: 0 6px !important;
-        gap: 6px !important;
-        background-color: #141417 !important;
-      }
-
-      [data-testid="volume-bar"],
-      [data-testid="control-button-npv"],
-      [data-testid="fullscreen-mode-button"],
-      [data-testid="pip-toggle-button"],
-      [data-testid="lyrics-button"],
-      [data-testid="control-button-connect-device"] {
-        display: none !important;
+        position: fixed !important;
+        bottom: -9999px !important;
+        left: 0 !important;
+        width: 1px !important;
+        height: 1px !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+        overflow: hidden !important;
       }
 
       [data-testid="control-button-playpause"] {
@@ -1243,11 +1289,36 @@ cat <<'EOF' > app/src/main/assets/adblock/mobile_ui.js
   injectVyreStyles();
   ensureViewportMeta();
 
+  function injectVyreBrandPill(attempt) {
+    if (document.getElementById("vyre-brand-pill")) return;
+    const navBar =
+      document.getElementById("global-nav-bar") ||
+      document.querySelector('[data-testid="global-nav-bar"]');
+    if (navBar) {
+      const pill = document.createElement("span");
+      pill.id = "vyre-brand-pill";
+      pill.textContent = "VYRE";
+      pill.addEventListener("click", function () {
+        navigateSpa("/");
+      });
+      navBar.insertBefore(pill, navBar.firstChild);
+      return;
+    }
+    if (attempt < 15) {
+      setTimeout(function () {
+        injectVyreBrandPill(attempt + 1);
+      }, 400);
+    }
+  }
+
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", function () {
       injectVyreStyles();
       ensureViewportMeta();
+      injectVyreBrandPill(0);
     }, { once: true });
+  } else {
+    injectVyreBrandPill(0);
   }
 
   // Guaranteed React Router SPA navigation for all 4 tabs (zero page reloads)
@@ -2484,7 +2555,7 @@ class MainActivity : AppCompatActivity() {
             override fun onActivated(session: GeckoSession, mediaSession: MediaSession) {
                 MediaPlaybackService.activeGeckoMediaSession = mediaSession
                 MediaPlaybackService.startForegroundPlayback(this@MainActivity, isPlaying = true)
-                miniPlayerCard.visibility = View.GONE
+                miniPlayerCard.visibility = View.VISIBLE
                 updateMiniPlayerPlayState(true)
             }
 
@@ -2502,7 +2573,7 @@ class MainActivity : AppCompatActivity() {
                 meta: MediaSession.Metadata
             ) {
                 MediaPlaybackService.activeGeckoMediaSession = mediaSession
-                miniPlayerCard.visibility = View.GONE
+                miniPlayerCard.visibility = View.VISIBLE
                 if (!meta.title.isNullOrBlank()) {
                     miniPlayerTitle.text = meta.title
                 }
@@ -2553,7 +2624,7 @@ class MainActivity : AppCompatActivity() {
                     isPlaying = true,
                     features = supportedFeatures
                 )
-                miniPlayerCard.visibility = View.GONE
+                miniPlayerCard.visibility = View.VISIBLE
                 updateMiniPlayerPlayState(true)
             }
 
