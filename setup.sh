@@ -1896,6 +1896,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.hardware.display.DisplayManager
+import android.view.Display
 import android.view.View
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -2021,9 +2023,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun enableHighRefreshRate() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             try {
-                val currentDisplay = display ?: return
+                val displayManager = getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+                val currentDisplay = displayManager?.getDisplay(Display.DEFAULT_DISPLAY) ?: return
                 val highestMode = currentDisplay.supportedModes
                     .maxByOrNull { it.refreshRate } ?: return
                 val params = window.attributes
@@ -2039,7 +2042,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupKeyboardVisibilityListener() {
         val rootView = findViewById<View>(R.id.root_container)
-        ViewCompat.setOnApplyWindowInsetsListener(rootView) { view, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(rootView) { view: View, insets: WindowInsetsCompat ->
             val imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
             if (imeVisible != isKeyboardVisible) {
                 isKeyboardVisible = imeVisible
@@ -2306,7 +2309,10 @@ class MainActivity : AppCompatActivity() {
                 callback: GeckoSession.PermissionDelegate.MediaCallback
             ) {
                 try {
-                    callback.grant(null, null)
+                    callback.grant(
+                        null as GeckoSession.PermissionDelegate.MediaSource?,
+                        null as GeckoSession.PermissionDelegate.MediaSource?
+                    )
                 } catch (e: Exception) {
                     Log.w(TAG, "onMediaPermissionRequest grant fallback failed", e)
                     callback.reject()
