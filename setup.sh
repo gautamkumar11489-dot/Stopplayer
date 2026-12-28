@@ -83,8 +83,8 @@ android {
         applicationId "com.spot.player"
         minSdk 26
         targetSdk 34
-        versionCode 6
-        versionName "2.0.4"
+        versionCode 7
+        versionName "2.0.5"
 
         ndk {
             abiFilters "arm64-v8a"
@@ -93,6 +93,7 @@ android {
 
     buildTypes {
         release {
+            signingConfig signingConfigs.debug
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
@@ -832,7 +833,7 @@ cat <<'EOF' > app/src/main/assets/adblock/manifest.json
 {
   "manifest_version": 2,
   "name": "VYRE AdBlock & Luxury Mobile UI",
-  "version": "2.0.1",
+  "version": "2.0.5",
   "description": "Blocks Spotify ad endpoints and transforms the web player with the VYRE Obsidian & Champagne Copper mobile interface.",
   "browser_specific_settings": {
     "gecko": {
@@ -842,6 +843,9 @@ cat <<'EOF' > app/src/main/assets/adblock/manifest.json
   "permissions": [
     "webRequest",
     "webRequestBlocking",
+    "nativeMessaging",
+    "nativeMessagingFromContent",
+    "geckoViewAddons",
     "<all_urls>"
   ],
   "background": {
@@ -873,14 +877,10 @@ const BLOCKED_AD_URLS = [
   "*://*.googleadservices.com/*",
   "*://*.googletagmanager.com/*",
   "*://audio-ak-spotify-com.akamaized.net/ad/*",
+  "*://audio-akp-spotify-com.akamaized.net/ad/*",
   "*://audio-ec.spotify.com/ad/*",
   "*://adeventtracker.spotify.com/*",
   "*://ads-fa.spotify.com/*",
-  "*://spclient.wg.spotify.com/ads/*",
-  "*://spclient.wg.spotify.com/ad-logic/*",
-  "*://spclient.wg.spotify.com/gabo-receiver-service/*",
-  "*://log.spotify.com/*",
-  "*://log2.spotify.com/*",
   "*://crashdump.spotify.com/*"
 ];
 
@@ -898,7 +898,6 @@ cat <<'EOF' > app/src/main/assets/adblock/mobile_ui.js
 
 (function initVyreMobileExperience() {
   const STYLE_ID = "vyre-luxury-mobile-style";
-  const AURA_ID = "vyre-ambient-top-aura";
 
   function ensureViewportMeta() {
     const parent = document.head || document.documentElement;
@@ -914,13 +913,9 @@ cat <<'EOF' > app/src/main/assets/adblock/mobile_ui.js
   }
 
   function injectVyreStyles() {
-    if (document.getElementById(STYLE_ID)) {
-      return;
-    }
+    if (document.getElementById(STYLE_ID)) return;
     const target = document.head || document.documentElement;
-    if (!target) {
-      return;
-    }
+    if (!target) return;
 
     const style = document.createElement("style");
     style.id = STYLE_ID;
@@ -946,14 +941,16 @@ cat <<'EOF' > app/src/main/assets/adblock/mobile_ui.js
         --essential-bright-accent: #C88D6B !important;
         --decorative-base: #E8E3DD !important;
         --decorative-subdued: #242429 !important;
-        --vyre-aura-color: rgba(200, 141, 107, 0.22);
       }
 
-      html, body, #main {
+      html, body, #main, .Root {
         width: 100vw !important;
         max-width: 100vw !important;
         min-width: 0 !important;
-        overflow-x: hidden !important;
+        height: 100% !important;
+        max-height: 100% !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
         background-color: #09090B !important;
         color: #E8E3DD !important;
         -webkit-text-size-adjust: 100% !important;
@@ -961,25 +958,38 @@ cat <<'EOF' > app/src/main/assets/adblock/mobile_ui.js
       }
 
       /* --------------------------------------------------------------------
-         1. TRUE SINGLE-COLUMN LAYOUT (Eliminate dead right-hand black column)
+         1. LOCKED 3-ROW SINGLE-COLUMN CSS GRID (Zero collapse, zero clipping)
          -------------------------------------------------------------------- */
-      .Root__top-container,
-      [data-testid="root"] {
+      .Root__top-container {
         display: grid !important;
-        grid-template-areas:
-          "global-nav"
-          "main-view" !important;
         grid-template-columns: minmax(0, 1fr) !important;
-        grid-template-rows: auto minmax(0, 1fr) !important;
+        grid-template-rows: auto minmax(0, 1fr) auto !important;
         width: 100vw !important;
         max-width: 100vw !important;
         min-width: 0 !important;
+        height: 100% !important;
+        max-height: 100% !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
         padding: 0 !important;
         gap: 0 !important;
         background-color: #09090B !important;
       }
 
-      .Root__main-view,
+      .Root__main-view {
+        grid-column: 1 / -1 !important;
+        grid-row: 2 !important;
+        width: 100vw !important;
+        max-width: 100vw !important;
+        min-width: 0 !important;
+        min-height: 0 !important;
+        height: 100% !important;
+        overflow-y: auto !important;
+        background-color: #09090B !important;
+        margin: 0 !important;
+        border-radius: 0 !important;
+      }
+
       .main-view-container,
       .main-view-container__scroll-node,
       .main-view-container__scroll-node-child,
@@ -994,19 +1004,14 @@ cat <<'EOF' > app/src/main/assets/adblock/mobile_ui.js
         border-radius: 0 !important;
       }
 
-      .Root__main-view {
-        background-color: #09090B !important;
-        margin: 0 !important;
-      }
-
-      /* 120Hz GPU hardware compositing for smooth scrolling */
+      /* 120Hz GPU hardware compositing for smooth scrolling (zero backdrop-filter blur) */
       .main-view-container__scroll-node {
         transform: translateZ(0) !important;
         -webkit-overflow-scrolling: touch !important;
         will-change: scroll-position !important;
       }
 
-      /* Remove desktop sidebars, right rail, and redundant bottom bar (native VYRE 2-tier stack replaces it) */
+      /* Hide desktop left/right sidebars, resizers, and promo banners */
       .Root__nav-bar,
       .Root__right-sidebar,
       #Desktop_LeftSidebar_Id,
@@ -1025,36 +1030,80 @@ cat <<'EOF' > app/src/main/assets/adblock/mobile_ui.js
         min-width: 0 !important;
       }
 
-      /* Keep Spotify's audio/now-playing DOM mounted invisibly so playback engine stays 100% intact */
-      .Root__now-playing-bar {
-        position: fixed !important;
-        bottom: -9999px !important;
-        left: 0 !important;
-        height: 1px !important;
-        width: 1px !important;
-        opacity: 0 !important;
-        pointer-events: none !important;
-        overflow: hidden !important;
-      }
-
-      /* Compact top bar so Search input works cleanly without desktop clutter */
+      /* Keep global nav crisp with solid Obsidian (no expensive GPU blur) */
       #global-nav-bar,
       [data-testid="global-nav-bar"] {
-        background-color: rgba(9, 9, 11, 0.92) !important;
-        backdrop-filter: blur(16px) !important;
-        padding: 8px 12px !important;
+        grid-column: 1 / -1 !important;
+        grid-row: 1 !important;
+        background-color: rgba(9, 9, 11, 0.96) !important;
+        padding: 6px 12px !important;
         min-height: 48px !important;
         height: auto !important;
       }
 
-      [data-testid="home-button"],
+      /* Keep Home button mounted invisibly so SPA .click() routing works with zero reloads */
+      #global-nav-bar [data-testid="home-button"],
       [data-testid="browse-button"],
       [data-testid="whats-new-feed-button"] {
-        display: none !important;
+        opacity: 0 !important;
+        position: fixed !important;
+        pointer-events: none !important;
+        width: 1px !important;
+        height: 1px !important;
+        overflow: hidden !important;
       }
 
       /* --------------------------------------------------------------------
-         2. VYRE COLOR SYSTEM (Obsidian, Charcoal Cards, Champagne Copper)
+         2. VYRE STYLED NOW-PLAYING BAR (Docked cleanly above 4-tab bar)
+         -------------------------------------------------------------------- */
+      .Root__now-playing-bar,
+      [data-testid="now-playing-bar"] {
+        grid-column: 1 / -1 !important;
+        grid-row: 3 !important;
+        width: 100vw !important;
+        max-width: 100vw !important;
+        min-width: 0 !important;
+        height: 64px !important;
+        min-height: 64px !important;
+        max-height: 64px !important;
+        padding: 0 8px !important;
+        background-color: #141417 !important;
+        border-top: 1px solid #242429 !important;
+        box-sizing: border-box !important;
+      }
+
+      .Root__now-playing-bar footer {
+        height: 64px !important;
+        min-height: 64px !important;
+        padding: 0 6px !important;
+        gap: 6px !important;
+        background-color: #141417 !important;
+      }
+
+      [data-testid="volume-bar"],
+      [data-testid="control-button-npv"],
+      [data-testid="fullscreen-mode-button"],
+      [data-testid="pip-toggle-button"],
+      [data-testid="lyrics-button"],
+      [data-testid="control-button-connect-device"] {
+        display: none !important;
+      }
+
+      [data-testid="control-button-playpause"] {
+        background-color: #C88D6B !important;
+        color: #09090B !important;
+      }
+
+      [data-testid="control-button-playpause"] svg {
+        fill: #09090B !important;
+      }
+
+      [data-testid="progress-bar"] [data-testid="progress-bar-background"] > div > div {
+        background-color: #C88D6B !important;
+      }
+
+      /* --------------------------------------------------------------------
+         3. VYRE COLOR SYSTEM (Obsidian, Charcoal Cards, Champagne Copper)
          -------------------------------------------------------------------- */
       h1, h2, h3, h4,
       [data-testid="entityTitle"] h1,
@@ -1063,7 +1112,6 @@ cat <<'EOF' > app/src/main/assets/adblock/mobile_ui.js
         color: #E8E3DD !important;
       }
 
-      /* Deep Charcoal cards with crisp 120Hz transitions */
       [data-testid="grid-container"] > div,
       [data-testid="herocard-click-handler"],
       .Card,
@@ -1071,16 +1119,15 @@ cat <<'EOF' > app/src/main/assets/adblock/mobile_ui.js
         background-color: #141417 !important;
         border: 1px solid #1E1E23 !important;
         border-radius: 12px !important;
-        transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.22s cubic-bezier(0.22, 1, 0.36, 1) !important;
+        transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1) !important;
       }
 
-      /* Champagne Copper Play buttons, active filter pills, and accents */
       [data-testid="play-button"] span,
       [data-testid="play-button"] > span > span,
       button[data-testid="play-button"] {
         background-color: #C88D6B !important;
         color: #09090B !important;
-        transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s cubic-bezier(0.22, 1, 0.36, 1) !important;
+        transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1) !important;
       }
 
       [data-testid="play-button"] svg {
@@ -1095,7 +1142,6 @@ cat <<'EOF' > app/src/main/assets/adblock/mobile_ui.js
         color: #09090B !important;
       }
 
-      /* Active track & heart highlights in Champagne Copper */
       [data-testid="add-button"][aria-checked="true"] svg,
       button[aria-label*="Remove from Your Library"] svg,
       [data-testid="tracklist-row"] [aria-current="true"],
@@ -1106,7 +1152,7 @@ cat <<'EOF' > app/src/main/assets/adblock/mobile_ui.js
       }
 
       /* --------------------------------------------------------------------
-         3. HERO GRADIENT FADE & ALWAYS-VISIBLE TRACK ACTIONS
+         4. HERO GRADIENT FADE & ALWAYS-VISIBLE TRACK ACTIONS
          -------------------------------------------------------------------- */
       [data-testid="artist-page"] > section > div:first-child,
       [data-testid="playlist-page"] > section > div:first-child,
@@ -1142,7 +1188,6 @@ cat <<'EOF' > app/src/main/assets/adblock/mobile_ui.js
         line-height: 1.12 !important;
       }
 
-      /* Optimize tracklist rows for fast mobile scrolling & thumb taps */
       [data-testid="tracklist-row"] {
         content-visibility: auto !important;
         contain-intrinsic-size: 64px !important;
@@ -1151,7 +1196,6 @@ cat <<'EOF' > app/src/main/assets/adblock/mobile_ui.js
         gap: 8px !important;
       }
 
-      /* Always show Like (Heart) and Options (•••) buttons without hover */
       [data-testid="tracklist-row"] [data-testid="add-button"],
       [data-testid="tracklist-row"] [data-testid="more-button"],
       [data-testid="tracklist-row"] button[aria-label*="More options"],
@@ -1168,7 +1212,7 @@ cat <<'EOF' > app/src/main/assets/adblock/mobile_ui.js
       }
 
       /* --------------------------------------------------------------------
-         4. DARK FROSTED-GLASS TOASTS & CONTEXT MENUS (No bright white popups)
+         5. HIGH-CONTRAST DARK CHARCOAL TOASTS & MENUS (Zero GPU blur lag)
          -------------------------------------------------------------------- */
       [role="status"],
       [role="alert"],
@@ -1177,13 +1221,11 @@ cat <<'EOF' > app/src/main/assets/adblock/mobile_ui.js
       [data-testid="context-menu"],
       [role="menu"],
       [role="dialog"] {
-        background: rgba(20, 20, 23, 0.90) !important;
-        backdrop-filter: blur(18px) !important;
-        -webkit-backdrop-filter: blur(18px) !important;
+        background: rgba(20, 20, 23, 0.96) !important;
         color: #E8E3DD !important;
-        border: 1px solid rgba(200, 141, 107, 0.25) !important;
+        border: 1px solid rgba(200, 141, 107, 0.28) !important;
         border-radius: 14px !important;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65) !important;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.72) !important;
       }
 
       [role="status"] *,
@@ -1193,138 +1235,105 @@ cat <<'EOF' > app/src/main/assets/adblock/mobile_ui.js
       [role="menu"] * {
         color: #E8E3DD !important;
       }
-
-      /* --------------------------------------------------------------------
-         5. SUBTLE TOP AMBIENT AURA
-         -------------------------------------------------------------------- */
-      #${AURA_ID} {
-        position: fixed !important;
-        top: 0 !important;
-        left: 0 !important;
-        right: 0 !important;
-        height: 220px !important;
-        background: radial-gradient(
-          ellipse at 50% -20%,
-          var(--vyre-aura-color, rgba(200, 141, 107, 0.22)) 0%,
-          rgba(9, 9, 11, 0) 72%
-        ) !important;
-        pointer-events: none !important;
-        z-index: 1 !important;
-        transition: background 0.65s cubic-bezier(0.22, 1, 0.36, 1) !important;
-      }
     `;
 
     target.appendChild(style);
   }
 
-  function ensureAmbientAura() {
-    if (!document.body || document.getElementById(AURA_ID)) {
-      return;
-    }
-    const aura = document.createElement("div");
-    aura.id = AURA_ID;
-    document.body.appendChild(aura);
-  }
-
-  function optimizeImagesForSpeed() {
-    const images = document.querySelectorAll("img:not([data-vyre-opt])");
-    for (let i = 0; i < images.length; i++) {
-      const img = images[i];
-      img.setAttribute("data-vyre-opt", "1");
-      if (!img.loading) {
-        img.loading = "lazy";
-      }
-      img.decoding = "async";
-    }
-  }
-
-  let lastAuraSrc = "";
-  function updateAmbientAuraFromCoverArt() {
-    const cover =
-      document.querySelector('[data-testid="cover-art-image"]') ||
-      document.querySelector('[data-testid="now-playing-widget"] img');
-    if (!cover || !cover.src || cover.src === lastAuraSrc) {
-      return;
-    }
-    lastAuraSrc = cover.src;
-    try {
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.onload = function () {
-        try {
-          const canvas = document.createElement("canvas");
-          canvas.width = 8;
-          canvas.height = 8;
-          const ctx = canvas.getContext("2d");
-          if (!ctx) return;
-          ctx.drawImage(img, 0, 0, 8, 8);
-          const data = ctx.getImageData(0, 0, 8, 8).data;
-          let r = 0, g = 0, b = 0, count = 0;
-          for (let i = 0; i < data.length; i += 4) {
-            r += data[i];
-            g += data[i + 1];
-            b += data[i + 2];
-            count++;
-          }
-          if (count > 0) {
-            const br = Math.round((r / count) * 0.65 + 200 * 0.35);
-            const bg = Math.round((g / count) * 0.65 + 141 * 0.35);
-            const bb = Math.round((b / count) * 0.65 + 107 * 0.35);
-            document.documentElement.style.setProperty(
-              "--vyre-aura-color",
-              `rgba(${br}, ${bg}, ${bb}, 0.24)`
-            );
-          }
-        } catch (_) {
-          // Cross-origin fallback retains subtle champagne copper aura
-        }
-      };
-      img.src = cover.src;
-    } catch (_) {
-      // Keep default champagne copper aura
-    }
-  }
-
   injectVyreStyles();
   ensureViewportMeta();
 
-  function onDomReady() {
-    injectVyreStyles();
-    ensureViewportMeta();
-    ensureAmbientAura();
-    optimizeImagesForSpeed();
-    updateAmbientAuraFromCoverArt();
-  }
-
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", onDomReady, { once: true });
-  } else {
-    onDomReady();
-  }
-
-  let mutationTimer = null;
-  const observer = new MutationObserver(function () {
-    if (!document.getElementById(STYLE_ID)) {
+    document.addEventListener("DOMContentLoaded", function () {
       injectVyreStyles();
-    }
-    if (!document.getElementById(AURA_ID) && document.body) {
-      ensureAmbientAura();
-    }
-    if (mutationTimer === null) {
-      mutationTimer = setTimeout(function () {
-        mutationTimer = null;
-        optimizeImagesForSpeed();
-        updateAmbientAuraFromCoverArt();
-      }, 400);
-    }
-  });
-
-  if (document.documentElement) {
-    observer.observe(document.documentElement, { childList: true, subtree: true });
+      ensureViewportMeta();
+    }, { once: true });
   }
+
+  // Guaranteed React Router SPA navigation for all 4 tabs (zero page reloads)
+  function navigateSpa(route) {
+    if (!route) return;
+    let target = null;
+    if (route === "/") {
+      target =
+        document.querySelector('[data-testid="home-button"]') ||
+        document.querySelector('a[href="/"]');
+    } else if (route === "/search") {
+      target =
+        document.querySelector('[data-testid="search-input"]') ||
+        document.querySelector('a[href="/search"]');
+    } else {
+      target = document.querySelector(`a[href="${route}"]`);
+    }
+
+    if (target && typeof target.click === "function") {
+      target.click();
+      if (route === "/search" && typeof target.focus === "function") {
+        target.focus();
+      }
+      return;
+    }
+
+    try {
+      const container = document.getElementById("main") || document.body;
+      if (container) {
+        const tempLink = document.createElement("a");
+        tempLink.setAttribute("href", route);
+        tempLink.style.display = "none";
+        container.appendChild(tempLink);
+        tempLink.dispatchEvent(
+          new MouseEvent("click", {
+            view: window,
+            bubbles: true,
+            cancelable: true,
+            button: 0
+          })
+        );
+        tempLink.remove();
+      }
+    } catch (_) {
+      // Fallback handled below
+    }
+
+    setTimeout(function () {
+      if (window.location.pathname !== route) {
+        try {
+          window.history.pushState({}, "", route);
+          window.dispatchEvent(new PopStateEvent("popstate"));
+        } catch (_) {
+          window.location.assign("https://open.spotify.com" + route);
+        }
+      }
+    }, 120);
+  }
+
+  // Auto-retrying Native Messaging port so vyre_nav is guaranteed connected
+  let connectAttempts = 0;
+  function connectNavPort() {
+    try {
+      const port = browser.runtime.connectNative("vyre_nav");
+      port.onMessage.addListener(function (msg) {
+        if (msg && typeof msg.route === "string") {
+          navigateSpa(msg.route);
+        }
+      });
+      port.onDisconnect.addListener(function () {
+        if (connectAttempts < 15) {
+          connectAttempts++;
+          setTimeout(connectNavPort, 1000);
+        }
+      });
+    } catch (_) {
+      if (connectAttempts < 15) {
+        connectAttempts++;
+        setTimeout(connectNavPort, 1000);
+      }
+    }
+  }
+
+  connectNavPort();
 })();
 EOF
-
 # ------------------------------------------------------------------------------
 # 7. Kotlin Source Files (Early GeckoRuntime Warmup + Instant Splash Dismissal)
 # ------------------------------------------------------------------------------
@@ -1336,6 +1345,7 @@ import android.content.Context
 import android.util.Log
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoRuntimeSettings
+import org.mozilla.geckoview.WebExtension
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -1381,7 +1391,13 @@ class SpotApplication : Application() {
     private var runtime: GeckoRuntime? = null
 
     @Volatile
-    private var adBlockInstalled: Boolean = false
+    private var adBlockInstalling: Boolean = false
+
+    @Volatile
+    var builtInExtension: WebExtension? = null
+
+    @Volatile
+    private var pendingExtensionCallback: ((WebExtension) -> Unit)? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -1419,21 +1435,38 @@ class SpotApplication : Application() {
                     .build()
                 GeckoRuntime.create(this, settings).also { created ->
                     runtime = created
-                    ensureBuiltInAdBlockerInstalled(created)
                 }
             }
         }
     }
 
-    fun ensureBuiltInAdBlockerInstalled(geckoRuntime: GeckoRuntime = getGeckoRuntime()) {
-        if (adBlockInstalled) return
-        adBlockInstalled = true
+    fun ensureBuiltInAdBlockerInstalled(
+        geckoRuntime: GeckoRuntime = getGeckoRuntime(),
+        onReady: ((WebExtension) -> Unit)? = null
+    ) {
+        builtInExtension?.let { existing ->
+            onReady?.invoke(existing)
+            return
+        }
+        if (onReady != null) {
+            pendingExtensionCallback = onReady
+        }
+        if (adBlockInstalling) return
+        adBlockInstalling = true
         geckoRuntime.webExtensionController
             .installBuiltIn(ADBLOCK_EXTENSION_URI)
             .accept(
-                { ext -> Log.i(TAG, "Built-in WebExtension installed: ${ext?.id}") },
+                { ext ->
+                    adBlockInstalling = false
+                    if (ext != null) {
+                        builtInExtension = ext
+                        pendingExtensionCallback?.invoke(ext)
+                        pendingExtensionCallback = null
+                    }
+                    Log.i(TAG, "Built-in WebExtension installed: ${ext?.id}")
+                },
                 { err ->
-                    adBlockInstalled = false
+                    adBlockInstalling = false
                     Log.e(TAG, "Failed to install built-in WebExtension", err)
                 }
             )
@@ -1624,7 +1657,9 @@ class MediaPlaybackService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        promoteToForegroundOrUpdate()
+        if (!isForegroundStarted) {
+            promoteToForegroundOrUpdate()
+        }
         if (intent != null) {
             MediaButtonReceiver.handleIntent(mediaSession, intent)
         }
@@ -1665,32 +1700,24 @@ class MediaPlaybackService : Service() {
             }
 
             ACTION_PLAY -> {
-                promoteToForegroundOrUpdate()
                 dispatchToGecko { it.play() }
             }
 
             ACTION_PAUSE -> {
-                promoteToForegroundOrUpdate()
                 dispatchToGecko { it.pause() }
             }
 
             ACTION_NEXT -> {
-                promoteToForegroundOrUpdate()
                 dispatchToGecko { it.nextTrack() }
             }
 
             ACTION_PREVIOUS -> {
-                promoteToForegroundOrUpdate()
                 dispatchToGecko { it.previousTrack() }
             }
 
             ACTION_STOP -> {
                 stopForegroundAndSelf()
                 return START_NOT_STICKY
-            }
-
-            else -> {
-                promoteToForegroundOrUpdate()
             }
         }
 
@@ -1919,8 +1946,10 @@ import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
+import org.json.JSONObject
 import org.mozilla.geckoview.GeckoView
 import org.mozilla.geckoview.MediaSession
+import org.mozilla.geckoview.WebExtension
 
 class MainActivity : AppCompatActivity() {
 
@@ -1933,6 +1962,7 @@ class MainActivity : AppCompatActivity() {
         private const val DESKTOP_FIREFOX_UA =
             "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0"
         private const val SPLASH_FALLBACK_TIMEOUT_MS = 10_000L
+        private const val NATIVE_NAV_APP = "vyre_nav"
     }
 
     private enum class VyreTab { HOME, SEARCH, LIBRARY, PROFILE }
@@ -1969,6 +1999,8 @@ class MainActivity : AppCompatActivity() {
     private var isPlayingNow: Boolean = false
     private var isAuthPageVisible: Boolean = false
     private var isKeyboardVisible: Boolean = false
+    private var currentUrl: String = URL_HOME
+    private var navPort: WebExtension.Port? = null
 
     private val splashFallbackRunnable = Runnable {
         dismissSplashOverlay()
@@ -1994,9 +2026,20 @@ class MainActivity : AppCompatActivity() {
         geckoView = findViewById(R.id.geckoview)
         val app = application as SpotApplication
         geckoRuntime = app.getGeckoRuntime()
-        app.ensureBuiltInAdBlockerInstalled(geckoRuntime)
 
         initGeckoSession()
+        var initialUrlLoaded = false
+        fun loadHomeOnce() {
+            if (!initialUrlLoaded) {
+                initialUrlLoaded = true
+                geckoSession.loadUri(URL_HOME)
+            }
+        }
+        app.ensureBuiltInAdBlockerInstalled(geckoRuntime) { ext ->
+            attachNavMessageDelegate(ext)
+            loadHomeOnce()
+        }
+        mainHandler.postDelayed({ loadHomeOnce() }, 1500L)
         registerBackNavigation()
 
         // Safety fallback so the splash never blocks if the device launches offline
@@ -2084,22 +2127,22 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<View>(R.id.tab_home).setOnClickListener {
             selectTab(VyreTab.HOME)
-            geckoSession.loadUri(URL_HOME)
+            navigateToSpotifyRoute("/", URL_HOME)
         }
 
         findViewById<View>(R.id.tab_search).setOnClickListener {
             selectTab(VyreTab.SEARCH)
-            geckoSession.loadUri(URL_SEARCH)
+            navigateToSpotifyRoute("/search", URL_SEARCH)
         }
 
         findViewById<View>(R.id.tab_library).setOnClickListener {
             selectTab(VyreTab.LIBRARY)
-            geckoSession.loadUri(URL_LIBRARY)
+            navigateToSpotifyRoute("/collection/tracks", URL_LIBRARY)
         }
 
         findViewById<View>(R.id.tab_profile).setOnClickListener {
             selectTab(VyreTab.PROFILE)
-            geckoSession.loadUri(URL_PROFILE)
+            navigateToSpotifyRoute("/preferences", URL_PROFILE)
         }
 
         miniPlayerPrev.setOnClickListener {
@@ -2211,6 +2254,40 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun attachNavMessageDelegate(extension: WebExtension) {
+        val messageDelegate = object : WebExtension.MessageDelegate {
+            override fun onConnect(port: WebExtension.Port) {
+                navPort = port
+                port.setDelegate(object : WebExtension.PortDelegate {
+                    override fun onDisconnect(disconnectedPort: WebExtension.Port) {
+                        if (navPort === disconnectedPort) {
+                            navPort = null
+                        }
+                    }
+                })
+            }
+        }
+        geckoSession.webExtensionController.setMessageDelegate(
+            extension,
+            messageDelegate,
+            NATIVE_NAV_APP
+        )
+    }
+
+    private fun navigateToSpotifyRoute(route: String, fallbackUrl: String) {
+        val onSpotifyPlayer = currentUrl.startsWith("https://open.spotify.com")
+        val port = navPort
+        if (onSpotifyPlayer && port != null) {
+            try {
+                port.postMessage(JSONObject().put("route", route))
+                return
+            } catch (e: Exception) {
+                Log.w(TAG, "WebExtension nav port failed, falling back to loadUri", e)
+            }
+        }
+        geckoSession.loadUri(fallbackUrl)
+    }
+
     private fun initGeckoSession() {
         val sessionSettings = GeckoSessionSettings.Builder()
             .usePrivateMode(false)
@@ -2227,7 +2304,6 @@ class MainActivity : AppCompatActivity() {
 
         geckoSession.open(geckoRuntime)
         geckoView.setSession(geckoSession)
-        geckoSession.loadUri(URL_HOME)
     }
 
     private fun createContentDelegate(): GeckoSession.ContentDelegate {
@@ -2334,6 +2410,7 @@ class MainActivity : AppCompatActivity() {
                 hasUserGesture: Boolean
             ) {
                 if (url.isNullOrBlank()) return
+                currentUrl = url
                 val uri = Uri.parse(url)
                 val host = uri.host?.lowercase().orEmpty()
                 val path = uri.path?.lowercase().orEmpty()
@@ -2407,7 +2484,7 @@ class MainActivity : AppCompatActivity() {
             override fun onActivated(session: GeckoSession, mediaSession: MediaSession) {
                 MediaPlaybackService.activeGeckoMediaSession = mediaSession
                 MediaPlaybackService.startForegroundPlayback(this@MainActivity, isPlaying = true)
-                miniPlayerCard.visibility = View.VISIBLE
+                miniPlayerCard.visibility = View.GONE
                 updateMiniPlayerPlayState(true)
             }
 
@@ -2425,7 +2502,7 @@ class MainActivity : AppCompatActivity() {
                 meta: MediaSession.Metadata
             ) {
                 MediaPlaybackService.activeGeckoMediaSession = mediaSession
-                miniPlayerCard.visibility = View.VISIBLE
+                miniPlayerCard.visibility = View.GONE
                 if (!meta.title.isNullOrBlank()) {
                     miniPlayerTitle.text = meta.title
                 }
@@ -2476,7 +2553,7 @@ class MainActivity : AppCompatActivity() {
                     isPlaying = true,
                     features = supportedFeatures
                 )
-                miniPlayerCard.visibility = View.VISIBLE
+                miniPlayerCard.visibility = View.GONE
                 updateMiniPlayerPlayState(true)
             }
 
@@ -2519,14 +2596,6 @@ class MainActivity : AppCompatActivity() {
                     val progress = ((positionMs * 1000L) / durationMs).toInt().coerceIn(0, 1000)
                     miniPlayerProgress.progress = progress
                 }
-
-                MediaPlaybackService.updatePlaybackState(
-                    context = this@MainActivity,
-                    isPlaying = isPlayingNow,
-                    features = supportedFeatures,
-                    positionMs = positionMs,
-                    durationMs = durationMs
-                )
             }
         }
     }
