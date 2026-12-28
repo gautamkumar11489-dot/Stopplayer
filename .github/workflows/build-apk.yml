@@ -1,4 +1,4 @@
-name: Build VYRE Debug APK
+name: Build & Release VYRE APK
 
 on:
   push:
@@ -8,9 +8,12 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
-    name: Build arm64-v8a Debug APK
+    name: Build arm64-v8a VYRE APK
     runs-on: ubuntu-latest
 
     steps:
@@ -41,12 +44,20 @@ jobs:
       - name: Build Debug APK
         run: ./gradlew assembleDebug --no-daemon --stacktrace
 
-      - name: Verify APK output
-        run: ls -lh app/build/outputs/apk/debug/app-debug.apk
+      - name: Prepare VYRE.apk for Release
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk VYRE.apk
+          ls -lh VYRE.apk
 
-      - name: Upload VYRE Debug APK
-        uses: actions/upload-artifact@v4
+      - name: Publish VYRE GitHub Release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
         with:
-          name: vyre-arm64-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 14
+          tag_name: vyre-b${{ github.run_number }}
+          name: VYRE Build #${{ github.run_number }}
+          body: |
+            Direct arm64-v8a Android APK build for **VYRE** (`com.spot.player`).
+            Tap **VYRE.apk** below to download and install directly on your phone.
+          files: VYRE.apk
+          make_latest: true
+          fail_on_unmatched_files: true
