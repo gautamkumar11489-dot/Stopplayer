@@ -83,8 +83,8 @@ android {
         applicationId "com.spot.player"
         minSdk 26
         targetSdk 34
-        versionCode 4
-        versionName "2.0.2"
+        versionCode 6
+        versionName "2.0.4"
 
         ndk {
             abiFilters "arm64-v8a"
@@ -593,15 +593,39 @@ cat <<'EOF' > app/src/main/res/layout/activity_main.xml
                     </LinearLayout>
 
                     <ImageButton
+                        android:id="@+id/mini_player_prev"
+                        android:layout_width="34dp"
+                        android:layout_height="34dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/action_previous"
+                        android:padding="5dp"
+                        android:scaleType="centerInside"
+                        android:src="@drawable/ic_skip_previous"
+                        app:tint="@color/vyre_alabaster" />
+
+                    <ImageButton
                         android:id="@+id/mini_player_play_pause"
                         android:layout_width="40dp"
                         android:layout_height="40dp"
+                        android:layout_marginStart="4dp"
+                        android:layout_marginEnd="4dp"
                         android:background="@drawable/bg_copper_circle"
                         android:contentDescription="@string/action_play"
                         android:padding="8dp"
                         android:scaleType="centerInside"
                         android:src="@drawable/ic_play_arrow"
                         app:tint="@color/vyre_obsidian" />
+
+                    <ImageButton
+                        android:id="@+id/mini_player_next"
+                        android:layout_width="34dp"
+                        android:layout_height="34dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/action_next"
+                        android:padding="5dp"
+                        android:scaleType="centerInside"
+                        android:src="@drawable/ic_skip_next"
+                        app:tint="@color/vyre_alabaster" />
                 </LinearLayout>
 
                 <!-- Thin Champagne Copper Playback Progress Bar -->
@@ -975,6 +999,13 @@ cat <<'EOF' > app/src/main/assets/adblock/mobile_ui.js
         margin: 0 !important;
       }
 
+      /* 120Hz GPU hardware compositing for smooth scrolling */
+      .main-view-container__scroll-node {
+        transform: translateZ(0) !important;
+        -webkit-overflow-scrolling: touch !important;
+        will-change: scroll-position !important;
+      }
+
       /* Remove desktop sidebars, right rail, and redundant bottom bar (native VYRE 2-tier stack replaces it) */
       .Root__nav-bar,
       .Root__right-sidebar,
@@ -1032,7 +1063,7 @@ cat <<'EOF' > app/src/main/assets/adblock/mobile_ui.js
         color: #E8E3DD !important;
       }
 
-      /* Deep Charcoal cards */
+      /* Deep Charcoal cards with crisp 120Hz transitions */
       [data-testid="grid-container"] > div,
       [data-testid="herocard-click-handler"],
       .Card,
@@ -1040,6 +1071,7 @@ cat <<'EOF' > app/src/main/assets/adblock/mobile_ui.js
         background-color: #141417 !important;
         border: 1px solid #1E1E23 !important;
         border-radius: 12px !important;
+        transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.22s cubic-bezier(0.22, 1, 0.36, 1) !important;
       }
 
       /* Champagne Copper Play buttons, active filter pills, and accents */
@@ -1048,6 +1080,7 @@ cat <<'EOF' > app/src/main/assets/adblock/mobile_ui.js
       button[data-testid="play-button"] {
         background-color: #C88D6B !important;
         color: #09090B !important;
+        transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s cubic-bezier(0.22, 1, 0.36, 1) !important;
       }
 
       [data-testid="play-button"] svg {
@@ -1177,7 +1210,7 @@ cat <<'EOF' > app/src/main/assets/adblock/mobile_ui.js
         ) !important;
         pointer-events: none !important;
         z-index: 1 !important;
-        transition: background 0.9s ease !important;
+        transition: background 0.65s cubic-bezier(0.22, 1, 0.36, 1) !important;
       }
     `;
 
@@ -1299,15 +1332,49 @@ cat <<'EOF' > app/src/main/java/com/spot/player/SpotApplication.kt
 package com.spot.player
 
 import android.app.Application
+import android.content.Context
 import android.util.Log
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoRuntimeSettings
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class SpotApplication : Application() {
 
     companion object {
         private const val TAG = "VyreApplication"
         private const val ADBLOCK_EXTENSION_URI = "resource://android/assets/adblock/"
+        private const val CRASH_PREFS_NAME = "vyre_crash_reporter"
+        private const val KEY_LAST_CRASH = "last_crash_stacktrace"
+        private const val CRASH_FILE_NAME = "last_crash.txt"
+
+        fun consumeLastCrashTrace(context: Context): String? {
+            val crashFile = File(context.filesDir, CRASH_FILE_NAME)
+            val fileTrace = try {
+                if (crashFile.exists()) {
+                    crashFile.readText().also { crashFile.delete() }
+                } else {
+                    null
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Unable to read crash file", e)
+                null
+            }
+
+            val prefs = context.getSharedPreferences(CRASH_PREFS_NAME, Context.MODE_PRIVATE)
+            val prefTrace = prefs.getString(KEY_LAST_CRASH, null)
+            if (!prefTrace.isNullOrBlank()) {
+                prefs.edit().remove(KEY_LAST_CRASH).apply()
+            }
+
+            return when {
+                !fileTrace.isNullOrBlank() -> fileTrace
+                !prefTrace.isNullOrBlank() -> prefTrace
+                else -> null
+            }
+        }
     }
 
     @Volatile
@@ -1318,8 +1385,27 @@ class SpotApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        // Initialize GeckoRuntime early at process startup to minimize cold-start latency
-        getGeckoRuntime()
+        installCrashReporter()
+    }
+
+    private fun installCrashReporter() {
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            try {
+                val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
+                val header = "Time: $timestamp\nThread: ${thread.name}\n\n"
+                val stackTrace = header + Log.getStackTraceString(throwable)
+                File(filesDir, CRASH_FILE_NAME).writeText(stackTrace)
+                getSharedPreferences(CRASH_PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putString(KEY_LAST_CRASH, stackTrace)
+                    .commit()
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to persist crash report", e)
+            } finally {
+                previousHandler?.uncaughtException(thread, throwable)
+            }
+        }
     }
 
     fun getGeckoRuntime(): GeckoRuntime {
@@ -1354,7 +1440,6 @@ class SpotApplication : Application() {
     }
 }
 EOF
-
 cat <<'EOF' > app/src/main/java/com/spot/player/MediaPlaybackService.kt
 package com.spot.player
 
@@ -1372,6 +1457,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.util.Log
 import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
@@ -1412,12 +1498,28 @@ class MediaPlaybackService : Service() {
         @Volatile
         var currentArtwork: Bitmap? = null
 
+        private fun safeStartForegroundService(context: Context, intent: Intent) {
+            try {
+                ContextCompat.startForegroundService(context, intent)
+            } catch (e: Exception) {
+                Log.w("VyreMediaService", "Foreground service start blocked by OS", e)
+            }
+        }
+
+        private fun safeStartService(context: Context, intent: Intent) {
+            try {
+                context.startService(intent)
+            } catch (e: Exception) {
+                Log.w("VyreMediaService", "Background service update skipped by OS", e)
+            }
+        }
+
         fun startForegroundPlayback(context: Context, isPlaying: Boolean) {
             val intent = Intent(context, MediaPlaybackService::class.java).apply {
                 action = ACTION_START
                 putExtra(EXTRA_PLAYING, isPlaying)
             }
-            ContextCompat.startForegroundService(context, intent)
+            safeStartForegroundService(context, intent)
         }
 
         fun updatePlaybackState(
@@ -1434,7 +1536,7 @@ class MediaPlaybackService : Service() {
                 putExtra(EXTRA_POSITION_MS, positionMs)
                 putExtra(EXTRA_DURATION_MS, durationMs)
             }
-            ContextCompat.startForegroundService(context, intent)
+            safeStartService(context, intent)
         }
 
         fun updateMetadata(
@@ -1451,14 +1553,18 @@ class MediaPlaybackService : Service() {
                 putExtra(EXTRA_ARTIST, artist)
                 putExtra(EXTRA_ALBUM, album)
             }
-            ContextCompat.startForegroundService(context, intent)
+            safeStartService(context, intent)
         }
 
         fun stopPlaybackService(context: Context) {
             val intent = Intent(context, MediaPlaybackService::class.java).apply {
                 action = ACTION_STOP
             }
-            context.startService(intent)
+            try {
+                context.startService(intent)
+            } catch (e: Exception) {
+                Log.w("VyreMediaService", "Unable to deliver stop intent to service", e)
+            }
         }
     }
 
@@ -1518,6 +1624,7 @@ class MediaPlaybackService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        promoteToForegroundOrUpdate()
         if (intent != null) {
             MediaButtonReceiver.handleIntent(mediaSession, intent)
         }
@@ -1774,7 +1881,11 @@ cat <<'EOF' > app/src/main/java/com/spot/player/MainActivity.kt
 package com.spot.player
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Typeface
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -1790,11 +1901,16 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.GeckoResult
@@ -1830,7 +1946,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var miniPlayerArt: ImageView
     private lateinit var miniPlayerTitle: TextView
     private lateinit var miniPlayerArtist: TextView
+    private lateinit var miniPlayerPrev: ImageButton
     private lateinit var miniPlayerPlayPause: ImageButton
+    private lateinit var miniPlayerNext: ImageButton
     private lateinit var miniPlayerProgress: ProgressBar
 
     private lateinit var iconHome: ImageView
@@ -1847,6 +1965,8 @@ class MainActivity : AppCompatActivity() {
     private var canGoBack: Boolean = false
     private var supportedFeatures: Long = 0L
     private var isPlayingNow: Boolean = false
+    private var isAuthPageVisible: Boolean = false
+    private var isKeyboardVisible: Boolean = false
 
     private val splashFallbackRunnable = Runnable {
         dismissSplashOverlay()
@@ -1863,7 +1983,10 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         configureSystemBars()
+        enableHighRefreshRate()
         bindVyreViews()
+        setupKeyboardVisibilityListener()
+        showLastCrashDialogIfNeeded()
         requestNotificationPermissionIfNeeded()
 
         geckoView = findViewById(R.id.geckoview)
@@ -1897,6 +2020,43 @@ class MainActivity : AppCompatActivity() {
         insetsController.isAppearanceLightNavigationBars = false
     }
 
+    private fun enableHighRefreshRate() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                val currentDisplay = display ?: return
+                val highestMode = currentDisplay.supportedModes
+                    .maxByOrNull { it.refreshRate } ?: return
+                val params = window.attributes
+                if (params.preferredDisplayModeId != highestMode.modeId) {
+                    params.preferredDisplayModeId = highestMode.modeId
+                    window.attributes = params
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Unable to set high refresh rate display mode", e)
+            }
+        }
+    }
+
+    private fun setupKeyboardVisibilityListener() {
+        val rootView = findViewById<View>(R.id.root_container)
+        ViewCompat.setOnApplyWindowInsetsListener(rootView) { view, insets ->
+            val imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
+            if (imeVisible != isKeyboardVisible) {
+                isKeyboardVisible = imeVisible
+                updateBottomStackVisibility()
+            }
+            ViewCompat.onApplyWindowInsets(view, insets)
+        }
+    }
+
+    private fun updateBottomStackVisibility() {
+        bottomStack.visibility = if (isAuthPageVisible || isKeyboardVisible) {
+            View.GONE
+        } else {
+            View.VISIBLE
+        }
+    }
+
     private fun bindVyreViews() {
         splashOverlay = findViewById(R.id.vyre_splash_overlay)
         ambientAuraOverlay = findViewById(R.id.ambient_aura_overlay)
@@ -1905,7 +2065,9 @@ class MainActivity : AppCompatActivity() {
         miniPlayerArt = findViewById(R.id.mini_player_art)
         miniPlayerTitle = findViewById(R.id.mini_player_title)
         miniPlayerArtist = findViewById(R.id.mini_player_artist)
+        miniPlayerPrev = findViewById(R.id.mini_player_prev)
         miniPlayerPlayPause = findViewById(R.id.mini_player_play_pause)
+        miniPlayerNext = findViewById(R.id.mini_player_next)
         miniPlayerProgress = findViewById(R.id.mini_player_progress)
 
         iconHome = findViewById(R.id.icon_tab_home)
@@ -1937,6 +2099,10 @@ class MainActivity : AppCompatActivity() {
             geckoSession.loadUri(URL_PROFILE)
         }
 
+        miniPlayerPrev.setOnClickListener {
+            MediaPlaybackService.activeGeckoMediaSession?.previousTrack()
+        }
+
         miniPlayerPlayPause.setOnClickListener {
             val activeSession = MediaPlaybackService.activeGeckoMediaSession ?: return@setOnClickListener
             if (isPlayingNow) {
@@ -1944,6 +2110,10 @@ class MainActivity : AppCompatActivity() {
             } else {
                 activeSession.play()
             }
+        }
+
+        miniPlayerNext.setOnClickListener {
+            MediaPlaybackService.activeGeckoMediaSession?.nextTrack()
         }
     }
 
@@ -1989,32 +2159,41 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateAmbientAuraFromBitmap(bitmap: Bitmap) {
-        val scaled = Bitmap.createScaledBitmap(bitmap, 4, 4, true)
-        var rSum = 0L
-        var gSum = 0L
-        var bSum = 0L
-        val count = 16L
-        for (x in 0 until 4) {
-            for (y in 0 until 4) {
-                val px = scaled.getPixel(x, y)
-                rSum += Color.red(px)
-                gSum += Color.green(px)
-                bSum += Color.blue(px)
+        try {
+            val readableBitmap = if (bitmap.config == Bitmap.Config.HARDWARE) {
+                bitmap.copy(Bitmap.Config.ARGB_8888, false) ?: return
+            } else {
+                bitmap
             }
+            val scaled = Bitmap.createScaledBitmap(readableBitmap, 4, 4, true)
+            var rSum = 0L
+            var gSum = 0L
+            var bSum = 0L
+            val count = 16L
+            for (x in 0 until 4) {
+                for (y in 0 until 4) {
+                    val px = scaled.getPixel(x, y)
+                    rSum += Color.red(px)
+                    gSum += Color.green(px)
+                    bSum += Color.blue(px)
+                }
+            }
+            val r = ((rSum / count) * 0.60 + 200 * 0.40).toInt().coerceIn(0, 255)
+            val g = ((gSum / count) * 0.60 + 141 * 0.40).toInt().coerceIn(0, 255)
+            val b = ((bSum / count) * 0.60 + 107 * 0.40).toInt().coerceIn(0, 255)
+
+            val topColor = Color.argb(64, r, g, b)
+            val midColor = Color.argb(20, r, g, b)
+            val transparentObsidian = Color.argb(0, 9, 9, 11)
+
+            val gradient = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(topColor, midColor, transparentObsidian)
+            )
+            ambientAuraOverlay.background = gradient
+        } catch (e: Exception) {
+            Log.w(TAG, "Skipping ambient aura sampling for artwork bitmap", e)
         }
-        val r = ((rSum / count) * 0.60 + 200 * 0.40).toInt().coerceIn(0, 255)
-        val g = ((gSum / count) * 0.60 + 141 * 0.40).toInt().coerceIn(0, 255)
-        val b = ((bSum / count) * 0.60 + 107 * 0.40).toInt().coerceIn(0, 255)
-
-        val topColor = Color.argb(64, r, g, b)
-        val midColor = Color.argb(20, r, g, b)
-        val transparentObsidian = Color.argb(0, 9, 9, 11)
-
-        val gradient = GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(topColor, midColor, transparentObsidian)
-        )
-        ambientAuraOverlay.background = gradient
     }
 
     private fun requestNotificationPermissionIfNeeded() {
@@ -2056,6 +2235,44 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun showLastCrashDialogIfNeeded() {
+        val crashTrace = SpotApplication.consumeLastCrashTrace(this) ?: return
+        val obsidian = ContextCompat.getColor(this, R.color.vyre_charcoal)
+        val alabaster = ContextCompat.getColor(this, R.color.vyre_alabaster)
+        val copper = ContextCompat.getColor(this, R.color.vyre_copper)
+
+        val traceView = TextView(this).apply {
+            text = crashTrace
+            setTextColor(alabaster)
+            textSize = 11f
+            typeface = Typeface.MONOSPACE
+            setTextIsSelectable(true)
+            setPadding(36, 24, 36, 24)
+        }
+        val scrollView = ScrollView(this).apply {
+            setBackgroundColor(obsidian)
+            addView(traceView)
+        }
+
+        val dialog = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle("VYRE Crash Report")
+            .setView(scrollView)
+            .setPositiveButton("Copy") { _, _ ->
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("VYRE Crash Log", crashTrace))
+                Toast.makeText(this, "Crash log copied", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Dismiss", null)
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.window?.decorView?.setBackgroundColor(obsidian)
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(copper)
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(alabaster)
+        }
+        dialog.show()
+    }
+
     private fun createPermissionDelegate(): GeckoSession.PermissionDelegate {
         return object : GeckoSession.PermissionDelegate {
             override fun onContentPermissionRequest(
@@ -2065,7 +2282,9 @@ class MainActivity : AppCompatActivity() {
                 return when (perm.permission) {
                     GeckoSession.PermissionDelegate.PERMISSION_MEDIA_KEY_SYSTEM_ACCESS,
                     GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE,
-                    GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_INAUDIBLE -> {
+                    GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_INAUDIBLE,
+                    GeckoSession.PermissionDelegate.PERMISSION_PERSISTENT_STORAGE,
+                    GeckoSession.PermissionDelegate.PERMISSION_STORAGE_ACCESS -> {
                         GeckoResult.fromValue(
                             GeckoSession.PermissionDelegate.ContentPermission.VALUE_ALLOW
                         )
@@ -2076,6 +2295,21 @@ class MainActivity : AppCompatActivity() {
                             GeckoSession.PermissionDelegate.ContentPermission.VALUE_DENY
                         )
                     }
+                }
+            }
+
+            override fun onMediaPermissionRequest(
+                session: GeckoSession,
+                uri: String,
+                video: Array<out GeckoSession.PermissionDelegate.MediaSource>?,
+                audio: Array<out GeckoSession.PermissionDelegate.MediaSource>?,
+                callback: GeckoSession.PermissionDelegate.MediaCallback
+            ) {
+                try {
+                    callback.grant(null, null)
+                } catch (e: Exception) {
+                    Log.w(TAG, "onMediaPermissionRequest grant fallback failed", e)
+                    callback.reject()
                 }
             }
         }
@@ -2104,7 +2338,8 @@ class MainActivity : AppCompatActivity() {
                     host.contains("appleid.apple.com") ||
                     host.contains("facebook.com")
 
-                bottomStack.visibility = if (isAuthPage) View.GONE else View.VISIBLE
+                isAuthPageVisible = isAuthPage
+                updateBottomStackVisibility()
 
                 if (!isAuthPage) {
                     when {
