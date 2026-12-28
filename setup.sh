@@ -83,8 +83,8 @@ android {
         applicationId "com.spot.player"
         minSdk 26
         targetSdk 34
-        versionCode 3
-        versionName "2.0.1"
+        versionCode 4
+        versionName "2.0.2"
 
         ndk {
             abiFilters "arm64-v8a"
@@ -152,7 +152,7 @@ cat <<'EOF' > app/src/main/AndroidManifest.xml
         android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:roundIcon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Vyre"
         android:usesCleartextTraffic="false">
@@ -470,12 +470,21 @@ cat <<'EOF' > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
 </adaptive-icon>
 EOF
 
+cat <<'EOF' > app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/vyre_obsidian" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+</adaptive-icon>
+EOF
+
 # ------------------------------------------------------------------------------
 # 5. Main Layout: GeckoView + 2-Tier VYRE Bottom Stack + Instant #09090B Splash Overlay
 # ------------------------------------------------------------------------------
 cat <<'EOF' > app/src/main/res/layout/activity_main.xml
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/root_container"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -592,7 +601,7 @@ cat <<'EOF' > app/src/main/res/layout/activity_main.xml
                         android:padding="8dp"
                         android:scaleType="centerInside"
                         android:src="@drawable/ic_play_arrow"
-                        android:tint="@color/vyre_obsidian" />
+                        app:tint="@color/vyre_obsidian" />
                 </LinearLayout>
 
                 <!-- Thin Champagne Copper Playback Progress Bar -->
@@ -642,7 +651,7 @@ cat <<'EOF' > app/src/main/res/layout/activity_main.xml
                         android:layout_height="22dp"
                         android:contentDescription="@string/tab_home"
                         android:src="@drawable/ic_tab_home"
-                        android:tint="@color/vyre_copper" />
+                        app:tint="@color/vyre_copper" />
 
                     <TextView
                         android:id="@+id/label_tab_home"
@@ -671,7 +680,7 @@ cat <<'EOF' > app/src/main/res/layout/activity_main.xml
                         android:layout_height="22dp"
                         android:contentDescription="@string/tab_search"
                         android:src="@drawable/ic_tab_search"
-                        android:tint="@color/vyre_muted" />
+                        app:tint="@color/vyre_muted" />
 
                     <TextView
                         android:id="@+id/label_tab_search"
@@ -700,7 +709,7 @@ cat <<'EOF' > app/src/main/res/layout/activity_main.xml
                         android:layout_height="22dp"
                         android:contentDescription="@string/tab_library"
                         android:src="@drawable/ic_tab_library"
-                        android:tint="@color/vyre_muted" />
+                        app:tint="@color/vyre_muted" />
 
                     <TextView
                         android:id="@+id/label_tab_library"
@@ -729,7 +738,7 @@ cat <<'EOF' > app/src/main/res/layout/activity_main.xml
                         android:layout_height="22dp"
                         android:contentDescription="@string/tab_profile"
                         android:src="@drawable/ic_tab_profile"
-                        android:tint="@color/vyre_muted" />
+                        app:tint="@color/vyre_muted" />
 
                     <TextView
                         android:id="@+id/label_tab_profile"
